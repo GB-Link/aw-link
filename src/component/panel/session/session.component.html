@@ -46,14 +46,14 @@
         </div>
       </div>
 
-      <div *ngIf="state | hasReachedState : SessionState.Waiting" class="flex w-full h-[5rem]">
+      <div *ngIf="state | hasReachedState : SessionState.Waiting" class="flex flex-col @xl:flex-row w-full min-h-[5rem] gap-4 py-2 @xl:gap-2 @xl:py-0">
         <div class="font-Gen3 text-4xl">
           Connected to Session: <br>
           {{sessionId}}
           <button type="button" (click)="copySessionId()" class="btn text-2xl btn-sm">Copy</button>
         </div>
+        <button type="button" (click)="leaveSession()" class="btn btn-sm text-2xl self-end mt-4 @xl:mt-0 @xl:absolute @xl:bottom-3 @xl:right-2">Leave Session</button>
       </div>
-      <button *ngIf="state | hasReachedState : SessionState.Waiting" type="button" (click)="leaveSession()" class="btn btn-sm text-2xl absolute bottom-3 right-2">Leave Session</button>
       <img *ngIf="state | isCurrentlyInState : SessionState.Start" src="assets/down_arrow.png" class="animate-bob pointer-events-none absolute bottom-3 right-2 w-6 h-6 image-pixelated" />
 
     </div>
@@ -62,12 +62,12 @@
 
   <div [class.opacity-100]="state | hasReachedState : SessionState.Waiting" class="transition-opacity opacity-0 duration-500 ease-in-out">
     <div class="box relative">
-      <div *ngIf="state | isCurrentlyInState : SessionState.Waiting" class="flex w-full h-[5rem]">
+      <div *ngIf="state | isCurrentlyInState : SessionState.Waiting" class="flex w-full min-h-[5rem]">
         <p class="font-Gen3 text-4xl waiting">
           Waiting for Partner<span class="dots"></span>
         </p>
       </div>
-      <div *ngIf="state | hasReachedState : SessionState.Commit" class="flex w-full h-[5rem]">
+      <div *ngIf="state | hasReachedState : SessionState.Commit" class="flex w-full min-h-[5rem]">
         <p class="font-Gen3 text-4xl waiting">
           Waiting for Partner... <br>
           Partner has connected!
