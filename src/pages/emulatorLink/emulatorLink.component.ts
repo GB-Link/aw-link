@@ -39,6 +39,9 @@ export class EmulatorLinkComponent extends CelioPageAbstract<StepsState>{
 
   private disconnectSubscription: Subscription;
 
+  protected readonly mobile = !this.emulatorWindow.available;
+  protected readyMessageClosed = false;
+
   constructor(cd: ChangeDetectorRef) {
     super(cd);
     this.stepState = StepsState.ConnectingCelioDevice;
@@ -103,6 +106,11 @@ export class EmulatorLinkComponent extends CelioPageAbstract<StepsState>{
 
   start() {
     this.shim?.startLinkMode();
+  }
+
+  protected override advanceLinkState(step: StepsState): void {
+    if (step < StepsState.Ready) this.readyMessageClosed = false;
+    super.advanceLinkState(step);
   }
 
   disconnect(): void {
