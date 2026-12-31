@@ -1,0 +1,127 @@
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+  <input type="text" class="input grow w-28 sm:grow-0 sm:w-56" autocomplete="off" spellcheck="false" placeholder="Name of the map" aria-label="Name of the map"
+         [attr.maxlength]="nameLength" [value]="name()" (input)="onName($event)">
+  <span class="tag max-sm:order-last" [style.--tag]="map().variant === GameVariant.Aw2 ? '#3556d6' : '#c23418'">{{ gameNames[map().variant] }}</span>
+  <div class="flex flex-wrap gap-2 sm:ml-auto">
+    <button type="button" class="btn btn-primary" (click)="save(false)" [disabled]="isKept() && !changed()">Save</button>
+    @if (isKept()) {
+      <button type="button" class="btn max-sm:hidden" (click)="save(true)">Save as new map</button>
+    }
+    <button type="button" class="btn" (click)="close()">Close</button>
+  </div>
+  @if (isKept()) {
+    <button type="button" class="btn btn-sm sm:hidden order-last" (click)="save(true)">Save as new map</button>
+  }
+</div>
+
+<p class="say shrink-0 flex items-center max-sm:min-h-[4.6rem]" role="status">{{ status() }}</p>
+
+<div class="flex flex-col lg:flex-row gap-3 lg:gap-4 min-h-0 grow">
+  <div class="flex flex-col gap-2 min-w-0 shrink-0 lg:shrink lg:min-h-0 lg:grow">
+    <div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Tools">
+      <div class="join" role="group" aria-label="View">
+        <button type="button" class="btn btn-sm join-item" [class.btn-neutral]="!is3d()" [attr.aria-pressed]="!is3d()" (click)="is3d.set(false)">2D</button>
+        <button type="button" class="btn btn-sm join-item" [class.btn-neutral]="is3d()" [attr.aria-pressed]="is3d()" title="Look at the map in 3D" (click)="is3d.set(true)">3D</button>
+      </div>
+      <div class="join">
+        <button type="button" class="btn btn-sm join-item" [class.btn-neutral]="isTool('paint')" [attr.aria-pressed]="isTool('paint')"
+                (click)="chooseTool('paint')">Paint</button>
+        <button type="button" class="btn btn-sm join-item" [class.btn-neutral]="isTool('fill')" [attr.aria-pressed]="isTool('fill')"
+                [disabled]="palette() === 'units'" title="Changes everything of one kind that hangs together" (click)="chooseTool('fill')">Fill</button>
+        @if (zoom() > 1) {
+          <button type="button" class="btn btn-sm join-item" [class.btn-neutral]="isTool('move')" [attr.aria-pressed]="isTool('move')"
+                  title="Drag to see another part of the map" (click)="chooseTool('move')">Move</button>
+        }
+      </div>
+      <div class="join">
+        <button type="button" class="btn btn-sm join-item" [disabled]="!canUndo()" (click)="undo()">Undo</button>
+        <button type="button" class="btn btn-sm join-item" [disabled]="!canRedo()" (click)="redo()">Redo</button>
+      </div>
+      <select class="select select-sm w-24" aria-label="Zoom" title="Zoom" [disabled]="is3d()" (change)="setZoom(+$any($event.target).value)">
+        @for (value of zooms; track value) {
+          <option [value]="value" [selected]="value === zoom()">{{ value * 100 }}%</option>
+        }
+      </select>
+      <select class="select select-sm w-32 grow sm:w-48 sm:grow-0" aria-label="Mirror" title="Paints the other half along, for the army across from yours"
+              [disabled]="is3d()" (change)="symmetry.set($any($event.target).value)">
+        @for (entry of symmetries; track entry.value) {
+          <option [value]="entry.value" [selected]="entry.value === symmetry()">{{ entry.title }}</option>
+        }
+      </select>
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" class="checkbox checkbox-sm" [checked]="grid()" [disabled]="is3d()" (change)="grid.set(!grid())"> Grid
+      </label>
+    </div>
+
+    @if (is3d()) {
+      <wars-map-scene class="map-surface-3d" [map]="current()" (failed)="no3d()"></wars-map-scene>
+    }
+    <div [hidden]="is3d()" class="overflow-auto overscroll-contain min-h-0 max-h-[38dvh] lg:max-h-none border-2 border-(--line) lg:self-start max-w-full">
+      <div #surface class="map-surface" tabindex="0" role="application" [style.--zoom]="zoom()" [class.map-surface-moving]="tool() === 'move'"
+           [attr.aria-label]="'Map, ' + brushName() + '. The arrow keys move, Enter paints.'"
+           (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp()"
+           (pointercancel)="onPointerUp()" (pointerleave)="onPointerLeave()" (keydown)="onSurfaceKey($event)">
+        <canvas #canvas class="pixelated block w-full h-full"></canvas>
+        @if (grid()) {
+          <div class="map-grid"></div>
+        }
+        @for (place of cursors(); track $index) {
+          <div class="map-cursor" [class.map-cursor-other]="$index" [style.left.%]="place[0] * tileWidth" [style.top.%]="place[1] * tileHeight"
+               [style.width.%]="tileWidth" [style.height.%]="tileHeight"></div>
+        }
+      </div>
+    </div>
+    <p class="max-sm:hidden" [hidden]="is3d()">{{ counts() }}</p>
+  </div>
+
+  <div class="flex flex-col gap-3 p-1 lg:w-88 grow lg:grow-0 lg:shrink-0 min-h-0 overflow-y-auto overscroll-contain">
+    <div class="join shrink-0" role="tablist" aria-label="What to paint">
+      <button type="button" role="tab" class="btn btn-sm join-item grow" [class.btn-neutral]="palette() === 'terrain'" [attr.aria-selected]="palette() === 'terrain'"
+              (click)="choosePalette('terrain')">Terrain</button>
+      <button type="button" role="tab" class="btn btn-sm join-item grow" [class.btn-neutral]="palette() === 'units'" [attr.aria-selected]="palette() === 'units'"
+              (click)="choosePalette('units')">Units</button>
+    </div>
+    <p aria-live="polite">Brush: {{ brushName() }}</p>
+
+    @if (palette() === 'terrain') {
+      <div class="brushes">
+        @for (terrain of terrains(); track terrain) {
+          <button type="button" class="brush" [class.brush-chosen]="isTerrain(terrain)" [attr.aria-pressed]="isTerrain(terrain)" (click)="chooseTerrain(terrain)">
+            <wars-brush-icon [art]="art()" [brush]="terrainBrush(terrain)"></wars-brush-icon>{{ terrainName(terrain) }}
+          </button>
+        }
+      </div>
+    }
+
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Army">
+      @for (choice of armies; track choice) {
+        @if (choice !== Army.Neutral || palette() === 'terrain') {
+          <button type="button" class="army" [style.--army]="armyColors[choice]" [class.army-chosen]="(palette() === 'units' ? unitArmy() : army()) === choice"
+                  [attr.aria-pressed]="(palette() === 'units' ? unitArmy() : army()) === choice" [attr.aria-label]="armyNames[choice]" [title]="armyNames[choice]"
+                  (click)="army.set(choice)"></button>
+        }
+      }
+      <span>{{ armyNames[palette() === 'units' ? unitArmy() : army()] }}</span>
+    </div>
+
+    <div class="brushes">
+      @if (palette() === 'terrain') {
+        @for (terrain of properties(); track terrain) {
+          <button type="button" class="brush" [class.brush-chosen]="isTerrain(terrain)" [attr.aria-pressed]="isTerrain(terrain)" (click)="chooseTerrain(terrain)">
+            <wars-brush-icon [art]="art()" [brush]="terrainBrush(terrain)"></wars-brush-icon>{{ terrainName(terrain) }}
+          </button>
+        }
+      } @else {
+        @for (unit of units(); track unit) {
+          <button type="button" class="brush" [class.brush-chosen]="isUnit(unit)" [attr.aria-pressed]="isUnit(unit)" (click)="chooseUnit(unit)">
+            <wars-brush-icon [art]="art()" [brush]="{ kind: 'unit', unit, army: unitArmy() }"></wars-brush-icon>{{ unitName(unit) }}
+          </button>
+        }
+        <button type="button" class="brush" [class.brush-chosen]="isUnit(null)" [attr.aria-pressed]="isUnit(null)" (click)="chooseUnit(null)">
+          <svg viewBox="0 0 24 24" class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          Remove
+        </button>
+      }
+    </div>
+  </div>
+</div>

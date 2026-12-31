@@ -1,0 +1,263 @@
+<wars-country heading="Design Maps" offset="70%"></wars-country>
+
+<div class="flex w-full max-w-6xl mx-auto flex-col gap-6 p-4 sm:p-6">
+  @if (sharedMap(); as map) {
+    <section class="box flex flex-col sm:flex-row gap-5" aria-label="Shared map">
+      <div class="w-full sm:w-1/2">
+        <ng-container [ngTemplateOutlet]="picture" [ngTemplateOutletContext]="{ $implicit: map }"></ng-container>
+      </div>
+      <div class="flex flex-col items-start gap-3 min-w-0">
+        <p>Somebody shared a map with you.</p>
+        <h2 class="box-title break-words max-w-full">{{ title(map) }}</h2>
+        <span class="tag" [style.--tag]="map.variant === GameVariant.Aw2 ? '#3556d6' : '#c23418'">{{ gameNames[map.variant] }}</span>
+        <p>{{ facts(map) }}</p>
+        <div class="flex flex-wrap gap-3 mt-auto">
+          <button type="button" class="btn btn-primary" (click)="keepShared(map)">Add to my maps</button>
+          <button type="button" class="btn" (click)="leaveLink()">No thanks</button>
+        </div>
+      </div>
+    </section>
+  }
+
+  <section #gamePanel class="grid gap-5 scroll-m-4" [class.lg:grid-cols-2]="device() === 'emulator'" aria-label="Your game">
+    @if (device() !== 'emulator') {
+      <celio-connection-panel [active]="!device()" [offerEmulator]="true"
+                              (next)="usbConnected()" (useEmulator)="useEmulator()"></celio-connection-panel>
+    }
+
+    <div class="lg:order-2 min-w-0">
+      <div class="box">
+        @if (trade(); as trade) {
+          <div class="flex flex-col gap-4">
+            <h2 class="box-title break-words">
+              @if (trade.job.kind === 'send') {
+                Send "{{ title(trade.job.map) }}" to {{ gameNames[trade.variant] }}
+              } @else {
+                Get a map from {{ gameNames[trade.variant] }}
+              }
+            </h2>
+            <p class="say" role="status">{{ instruction() }}</p>
+            @if (trade.progress.step === Step.Picking) {
+              <ol class="flex flex-col gap-1">
+                @for (slot of trade.progress.slots; track $index) {
+                  <li class="flex gap-2"><span class="font-display">{{ $index + 1 }}</span> {{ slot ? slot.name : 'Empty' }}</li>
+                }
+              </ol>
+            }
+            @if (trade.progress.step === Step.Transferring) {
+              <div class="gauge" role="progressbar" aria-label="Map" aria-valuemin="0" aria-valuemax="100"
+                   [attr.aria-valuenow]="round(trade.progress.done)">
+                <div [style.width.%]="round(trade.progress.done)"></div>
+              </div>
+            }
+            @if (trade.received; as map) {
+              <div class="flex items-center gap-4">
+                <wars-map-preview [map]="map" class="w-1/2 max-w-60 border-2 border-(--line)"></wars-map-preview>
+                <div class="min-w-0">
+                  <div class="font-display text-xl break-words">{{ title(map) }}</div>
+                  {{ facts(map) }}
+                </div>
+              </div>
+            }
+            <div class="flex flex-wrap gap-3">
+              @if (linked()) {
+                <button type="button" class="btn btn-error" (click)="closeTrade()">Cancel</button>
+              } @else {
+                <button type="button" class="btn btn-primary" (click)="again()">
+                  {{ trade.progress.step === Step.Finished ? (trade.job.kind === 'send' ? 'Send it again' : 'Get another map') : 'Try again' }}
+                </button>
+                @if (trade.received; as map) {
+                  <button type="button" class="btn" (click)="download(map)">Download</button>
+                }
+                <button type="button" class="btn" (click)="closeTrade()">Done</button>
+              }
+            </div>
+          </div>
+        } @else if (variants().length) {
+          <div class="flex flex-col gap-4">
+            <h2 class="box-title">Get a map from your game</h2>
+            <div class="flex flex-wrap gap-3">
+              @for (variant of variants(); track variant) {
+                <button type="button" class="btn" [class.btn-primary]="variant === GameVariant.Aw1" [class.btn-secondary]="variant === GameVariant.Aw2"
+                        (click)="get(variant)">{{ variants().length > 1 ? 'From ' + gameNames[variant] : 'Get a map' }}</button>
+              }
+            </div>
+            <p>To put a map into your game, press Send to game on one of your maps below.</p>
+          </div>
+        } @else {
+          <div class="flex items-start gap-4">
+            <wars-sprite name="city" class="w-12! h-12!"></wars-sprite>
+            <div class="flex flex-col gap-2">
+              <h2 class="box-title">Back up and share the maps you design</h2>
+              <p>
+                {{ device() === 'emulator' ? 'Load your game' : 'Connect your game' }} to copy its maps to this page, or to put maps from this page into it.
+                Everything goes through the Trade Maps screen in the game.
+              </p>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    @if (device() === 'emulator') {
+      <celio-emulator class="lg:order-1 min-w-0" [linked]="linked()" (closed)="emulatorClosed()"></celio-emulator>
+    }
+  </section>
+
+  <section class="flex flex-col gap-4 rounded-lg" [class.outline-3]="dragging()" [class.outline-dashed]="dragging()" [class.outline-offset-8]="dragging()"
+           aria-label="My maps" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="outlined font-display text-3xl uppercase tracking-wide">My Maps</h2>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" class="btn btn-primary" (click)="askForNewMap()">New map</button>
+        <button type="button" class="btn" (click)="files.click()">Add map files</button>
+        <input #files type="file" [accept]="mapFiles" multiple hidden (change)="onFiles($event)">
+      </div>
+    </div>
+    <p>
+      @if (library.kept()) {
+        Your maps are kept in this browser. Download the ones you don't want to lose.
+      } @else {
+        This browser doesn't keep your maps. Download the ones you want before you close the page.
+      }
+    </p>
+
+    @if (library.maps().length) {
+      <ul class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
+        @for (entry of library.maps(); track entry.id) {
+          <li class="box flex flex-col gap-3 p-4!">
+            <ng-container [ngTemplateOutlet]="picture" [ngTemplateOutletContext]="{ $implicit: entry.map }"></ng-container>
+            @if (renaming() === entry.id) {
+              <form class="flex items-center gap-2" (submit)="$event.preventDefault(); rename(entry.id, entry.map, name.value)">
+                <input #name type="text" class="input grow min-w-0" [id]="'name-' + entry.id" [attr.maxlength]="nameLength" [value]="entry.map.info.name"
+                       autocomplete="off" spellcheck="false" aria-label="Name of the map" (keydown.escape)="renaming.set(null)">
+                <button type="submit" class="btn btn-sm btn-primary text-base">OK</button>
+              </form>
+            } @else {
+              <div class="flex items-center gap-2">
+                <h3 class="font-display text-xl break-words min-w-0">{{ title(entry.map) }}</h3>
+                <button type="button" class="btn btn-sm btn-square btn-plain" (click)="startTyping(entry.id)"
+                        [attr.aria-label]="'Rename ' + title(entry.map)" title="Rename">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>
+                  </svg>
+                </button>
+                <span class="tag ml-auto" [style.--tag]="entry.map.variant === GameVariant.Aw2 ? '#3556d6' : '#c23418'">{{ gameNames[entry.map.variant] }}</span>
+              </div>
+            }
+            <p>{{ facts(entry.map) }}</p>
+            <div class="flex gap-2 mt-auto">
+              <button type="button" class="btn btn-sm btn-primary text-base grow" (click)="send(entry.map)" [disabled]="linked()">Send to game</button>
+              <button type="button" class="btn btn-sm text-base grow" (click)="edit(entry.id, entry.map)">Edit</button>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" class="btn btn-sm text-base grow" (click)="download(entry.map)">Download</button>
+              <button type="button" class="btn btn-sm text-base grow" (click)="copyLink(entry.id, entry.map)">Copy link</button>
+              <button type="button" class="btn btn-sm btn-square btn-error" (click)="remove(entry.id, entry.map)"
+                      [attr.aria-label]="'Delete ' + title(entry.map)" title="Delete">
+                <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>
+                </svg>
+              </button>
+            </div>
+            @if (linkToCopy()?.id === entry.id) {
+              <label class="flex flex-col gap-1">
+                Copy this link:
+                <input #link type="text" readonly class="input w-full" [value]="linkToCopy()!.url" (focus)="link.select()">
+              </label>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="box flex flex-col items-center gap-3 text-center py-8!">
+        <div class="flex gap-2" aria-hidden="true">
+          <wars-sprite name="mountain" class="w-10! h-10!"></wars-sprite>
+          <wars-sprite name="forest" class="w-10! h-10!"></wars-sprite>
+          <wars-sprite name="base" class="w-10! h-10!"></wars-sprite>
+        </div>
+        <p>No maps yet. Get one from your game, draw a new one, or start with an example below.</p>
+      </div>
+    }
+  </section>
+
+  <section class="flex flex-col gap-4" aria-label="Example maps">
+    <h2 class="outlined font-display text-3xl uppercase tracking-wide">Example Maps</h2>
+    <p>Add one to your maps to send it to your game, or to change it as you like.</p>
+    <ul class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
+      @for (shown of examples; track shown.example.name) {
+        <li class="box flex flex-col gap-3 p-4!">
+          <ng-container [ngTemplateOutlet]="picture" [ngTemplateOutletContext]="{ $implicit: shown.map }"></ng-container>
+          <h3 class="font-display text-xl">{{ shown.example.name }}</h3>
+          <p>{{ shown.example.about }}</p>
+          <p>{{ facts(shown.map) }}</p>
+          <div class="flex flex-col gap-2 mt-auto">
+            @for (variant of shown.variants; track variant) {
+              <button type="button" class="btn btn-sm text-base" (click)="addExample(shown, variant)">Add for {{ gameNames[variant] }}</button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+</div>
+
+<ng-template #picture let-map>
+  <div class="relative">
+    <button type="button" class="block w-full cursor-zoom-in border-2 border-(--line)" (click)="show(map)" [attr.aria-label]="'Show ' + title(map) + ' large'">
+      <wars-map-preview [map]="map"></wars-map-preview>
+    </button>
+    <button type="button" class="btn btn-sm absolute right-3 bottom-3 text-base" (click)="view.choose(true); show(map)" [attr.aria-label]="'Show ' + title(map) + ' in 3D'">3D</button>
+  </div>
+</ng-template>
+
+<dialog #mapDialog class="modal" (close)="shown.set(null)">
+  @if (shown(); as map) {
+    <div class="box w-[min(72rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] overflow-auto flex flex-col gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 class="box-title break-words min-w-0 mr-auto">{{ title(map) }}</h2>
+        <div class="join" role="group" aria-label="View">
+          <button type="button" class="btn btn-sm join-item text-base" [class.btn-neutral]="!view.is3d()" [attr.aria-pressed]="!view.is3d()" (click)="view.choose(false)">2D</button>
+          <button type="button" class="btn btn-sm join-item text-base" [class.btn-neutral]="view.is3d()" [attr.aria-pressed]="view.is3d()" (click)="view.choose(true)">3D</button>
+        </div>
+        <button type="button" class="btn btn-sm text-base" (click)="mapDialog.close()">Close</button>
+      </div>
+      @if (view.is3d()) {
+        <wars-map-scene [map]="map" (failed)="no3d()"></wars-map-scene>
+      } @else {
+        <wars-map-preview [map]="map" [large]="true" class="pixelated border-2 border-(--line)"></wars-map-preview>
+      }
+    </div>
+  }
+  <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+</dialog>
+
+<dialog #newDialog class="modal" aria-labelledby="newTitle">
+  <form class="box flex flex-col gap-4 w-[min(26rem,calc(100vw-1.5rem))]"
+        (submit)="$event.preventDefault(); createMap(aw2.checked ? GameVariant.Aw2 : GameVariant.Aw1, sea.checked ? 'sea' : 'plain')">
+    <h2 id="newTitle" class="box-title">New map</h2>
+    <fieldset class="flex flex-col gap-2">
+      <legend class="mb-1">Which game is it for?</legend>
+      <label class="flex items-center gap-2"><input type="radio" class="radio radio-sm" name="game" checked> {{ gameNames[GameVariant.Aw1] }}</label>
+      <label class="flex items-center gap-2"><input #aw2 type="radio" class="radio radio-sm" name="game"> {{ gameNames[GameVariant.Aw2] }}</label>
+    </fieldset>
+    <fieldset class="flex flex-col gap-2">
+      <legend class="mb-1">What does it start as?</legend>
+      <label class="flex items-center gap-2"><input type="radio" class="radio radio-sm" name="ground" checked> Plains</label>
+      <label class="flex items-center gap-2"><input #sea type="radio" class="radio radio-sm" name="ground"> Sea</label>
+    </fieldset>
+    <div class="flex flex-wrap gap-3">
+      <button type="submit" class="btn btn-primary">Create</button>
+      <button type="button" class="btn" (click)="newDialog.close()">Cancel</button>
+    </div>
+  </form>
+  <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+</dialog>
+
+<dialog #editorDialog class="modal" aria-label="Map editor" (cancel)="$event.preventDefault(); editor()?.close()" (close)="onEditorClosed()">
+  @if (edited(); as edited) {
+    <div class="box w-[calc(100vw-1rem)] h-[calc(100dvh-1rem)] p-3! sm:p-5! overflow-hidden">
+      <wars-map-editor [map]="edited.map" [isKept]="isEditedKept()" (saved)="saveEdited($event)" (closed)="closeEditor()"></wars-map-editor>
+    </div>
+  }
+</dialog>

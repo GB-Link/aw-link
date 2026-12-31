@@ -1,8 +1,7 @@
-import {Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild, computed, effect, signal, untracked} from '@angular/core';
+import {Component, ElementRef, EventEmitter, HostListener, Input, OnDestroy, Output, ViewChild, computed, effect, signal, untracked} from '@angular/core';
 import {EmulatorService} from '../../services/emulator.service';
 import {EmulatorWindowService} from '../../services/emulatorWindow.service';
 import {ToastService} from '../../services/toast.service';
-import {GameSeries} from '../../emulator/emulatorGame';
 
 /**
  * The emulator in the page: choosing the game and its save, its screen, buttons and touch
@@ -12,79 +11,61 @@ import {GameSeries} from '../../emulator/emulatorGame';
   selector: 'celio-emulator',
   templateUrl: './emulator.component.html',
   styleUrl: './emulator.component.css',
-  host: { '[class.emu-host-popped]': 'popped()' },
 })
-export class EmulatorComponent implements OnInit, OnDestroy {
-
-  /** The games the page links: the emulator links any ROM it plays as this series. */
-  @Input() series: GameSeries = 'pokemon';
+export class EmulatorComponent implements OnDestroy {
 
   /** The link mode is running: the game can't be changed, reset, given another save or closed. */
   @Input() linked = false;
-  /**
-   * The game only plays in its own window and never goes back into the page: closing the window,
-   * or putting it back into the page, closes the game.
-   */
-  @Input() windowOnly = false;
   /** The player closed the emulator, to choose how to link again. */
   @Output() closed = new EventEmitter<void>();
 
-  protected fullscreen = false;
+  protected readonly fullscreen = signal(false);
   protected dragging = false;
   protected readonly game = computed(() => this.service.game());
   /** The emulator is in a window of its own. */
   protected readonly popped = signal(false);
 
-  /** The game plays only in its own window: where the browser has one for it (not on phones and tablets). */
-  protected get ownWindow(): boolean {
-    return this.windowOnly && this.emulatorWindow.available;
-  }
-
+  @ViewChild('root', { static: true }) private root!: ElementRef<HTMLElement>;
   private screenCanvas: HTMLCanvasElement | null = null;
   private touchArea: HTMLElement | null = null;
   // Where the emulator was in the page while it is in its window
   private placeholder: Comment | null = null;
   private readonly moveBackNow = () => this.moveBack();
-  // The window was open since it last closed
-  private windowOpened = false;
+  private readonly fullscreenChanged = () => this.onFullscreenChange();
   // Full screen in the page for a game from a picture-in-picture window, which can't go full screen
   private fullscreenFromWindow = false;
 
   constructor(protected service: EmulatorService, protected emulatorWindow: EmulatorWindowService,
-              private toast: ToastService, private host: ElementRef<HTMLElement>) {
+              private toast: ToastService) {
     effect(() => {
       const win = this.emulatorWindow.window();
       untracked(() => {
-        if (win) {
-          this.windowOpened = true;
-          this.moveInto(win);
-          return;
-        }
-        this.moveBack();
-        if (this.windowOpened && this.ownWindow && !this.fullscreenFromWindow) this.service.close();
-        this.windowOpened = false;
+        if (win) this.moveInto(win);
+        else this.moveBack();
       });
     });
   }
 
   /** Moves the emulator into its window; the game keeps running in the page. */
   private moveInto(win: Window): void {
-    const el = this.host.nativeElement;
+    const el = this.root.nativeElement;
     if (el.ownerDocument === win.document || !el.parentNode) return;
-    if (this.fullscreen) this.exitFullscreen();
+    if (this.fullscreen()) this.exitFullscreen();
     this.placeholder = document.createComment('celio-emulator');
     el.before(this.placeholder);
     win.document.body.append(el);
     // While the window closes its page is still there to take the emulator out of
     win.addEventListener('pagehide', this.moveBackNow, { once: true });
+    win.document.addEventListener('fullscreenchange', this.fullscreenChanged);
     this.popped.set(true);
     this.reattach();
   }
 
   private moveBack(): void {
     if (!this.placeholder) return;
-    const el = this.host.nativeElement;
+    const el = this.root.nativeElement;
     el.ownerDocument.defaultView?.removeEventListener('pagehide', this.moveBackNow);
+    el.ownerDocument.removeEventListener('fullscreenchange', this.fullscreenChanged);
     this.placeholder.replaceWith(el);
     this.placeholder = null;
     this.popped.set(false);
@@ -97,6 +78,7 @@ export class EmulatorComponent implements OnInit, OnDestroy {
   }
 
   protected backToPage(): void {
+    this.moveBack();
     this.emulatorWindow.close();
   }
 
@@ -110,15 +92,6 @@ export class EmulatorComponent implements OnInit, OnDestroy {
     this.attach();
   }
 
-  ngOnInit(): void {
-    this.service.useSeries(this.series);
-  }
-
-  /** The games of the page's series that are kept in this browser. */
-  protected kept() {
-    return this.service.kept(this.series);
-  }
-
   private attach(): void {
     if (this.screenCanvas) this.service.attachView(this.screenCanvas, this.touchArea);
     else this.service.detachView();
@@ -129,10 +102,9 @@ export class EmulatorComponent implements OnInit, OnDestroy {
     this.screenCanvas = null;
     this.touchArea = null;
     this.service.detachView();
-    if (this.fullscreen) this.exitFullscreen();
+    if (this.fullscreen()) this.exitFullscreen();
     // Back into the page, for Angular to take it out of there
-    this.moveBack();
-    this.emulatorWindow.close();
+    this.backToPage();
   }
 
   protected async onFiles(event: Event): Promise<void> {
@@ -165,13 +137,13 @@ export class EmulatorComponent implements OnInit, OnDestroy {
         && !confirm('The game has saved since you last downloaded its save. Load your save file instead?')) {
       return;
     }
-    const result = await this.service.openFiles(files, this.series);
+    const result = await this.service.openFiles(files);
     if (!result.ok) this.toast.show(result.message, 'error', 5000);
     else if (result.notice) this.toast.show(result.notice, 'warning', 6000);
   }
 
   protected async play(id: string): Promise<void> {
-    const result = await this.service.playStored(id, this.series);
+    const result = await this.service.playStored(id);
     if (!result.ok) this.toast.show(result.message, 'error', 5000);
   }
 
@@ -185,15 +157,13 @@ export class EmulatorComponent implements OnInit, OnDestroy {
   }
 
   protected changeGame(): void {
-    if (this.fullscreen) this.exitFullscreen();
+    if (this.fullscreen()) this.exitFullscreen();
+    this.backToPage();
     this.service.close();
   }
 
   protected closeEmulator(): void {
-    if (this.fullscreen) this.exitFullscreen();
-    this.service.close();
-    // Out of its window the game is gone, and the page shows choosing a game again
-    if (this.ownWindow && this.popped()) return;
+    this.changeGame();
     this.closed.emit();
   }
 
@@ -206,7 +176,7 @@ export class EmulatorComponent implements OnInit, OnDestroy {
   }
 
   protected toggleFullscreen(): void {
-    if (this.fullscreen) {
+    if (this.fullscreen()) {
       const backToWindow = this.fullscreenFromWindow;
       this.exitFullscreen();
       // Straight from the click, which a window needs to open
@@ -217,28 +187,28 @@ export class EmulatorComponent implements OnInit, OnDestroy {
       // A picture-in-picture window can't go full screen: the game goes full screen in the page
       // instead, and back into its window when full screen ends with this button
       this.fullscreenFromWindow = true;
-      this.moveBack();
-      this.emulatorWindow.close();
+      this.backToPage();
     }
-    this.fullscreen = true;
-    this.host.nativeElement.requestFullscreen?.().catch(() => {});
+    this.fullscreen.set(true);
+    this.root.nativeElement.requestFullscreen?.().catch(() => {});
   }
 
   private exitFullscreen(): void {
-    this.fullscreen = false;
+    this.fullscreen.set(false);
     this.fullscreenFromWindow = false;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    const doc = this.root.nativeElement.ownerDocument;
+    if (doc.fullscreenElement) doc.exitFullscreen().catch(() => {});
   }
 
   @HostListener('document:fullscreenchange')
   protected onFullscreenChange(): void {
-    if (document.fullscreenElement) return;
-    this.fullscreen = false;
+    if (this.root.nativeElement.ownerDocument.fullscreenElement) return;
+    this.fullscreen.set(false);
     this.fullscreenFromWindow = false;
   }
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    if (this.fullscreen) this.exitFullscreen();
+    if (this.fullscreen()) this.exitFullscreen();
   }
 }

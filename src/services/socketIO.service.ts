@@ -1,8 +1,11 @@
 import { Injectable } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
-import {firstValueFrom, fromEvent, map, Observable, race, take} from 'rxjs';
+import {filter, firstValueFrom, fromEvent, map, Observable, race, take} from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
 import { environment } from '../environments/environment';
+
+/** Milliseconds between the last message and the end of a connection: the server loses a message that arrives together with the end. */
+const CLOSING_TIME = 250;
 
 @Injectable({  providedIn: 'root',})
 export class SocketIOService {
@@ -17,11 +20,10 @@ export class SocketIOService {
     timeout: 2000
   });
 
-  private clientId: string = uuidv4()
-
-  constructor() {
-    this.socket.auth = { clientId: this.clientId }
-  }
+  /** Settles once the connection that is being closed is gone. */
+  private closing: Promise<void> | null = null;
+  /** Counts the connections, so that nothing from one is sent again in the next. */
+  private connection = 0;
 
   public onDisconnect$ = fromEvent<void>(this.socket, 'disconnect');
   private onConnect$ = fromEvent<void>(this.socket, 'connect');
@@ -32,7 +34,7 @@ export class SocketIOService {
    * @param event - The name of the event to listen for.
    */
   fromEvent<T>(event: string): Observable<T> {
-    return fromEvent<T>(this.socket, event);
+    return fromEvent<T>(this.socket, event).pipe(filter(() => !this.closing));
   }
 
   /**
@@ -41,7 +43,7 @@ export class SocketIOService {
    */
   fromEventWithAck<T>(event: string): Observable<{ data: T, ack: Function }> {
     return new Observable<{ data: T, ack: Function }>((observer) => {
-      const handler = (data: T, ack: Function) => observer.next({ data, ack });
+      const handler = (data: T, ack: Function) => { if (!this.closing) observer.next({ data, ack }); };
       this.socket.on(event, handler);
       return () => { this.socket.off(event, handler); };
     });
@@ -73,8 +75,13 @@ export class SocketIOService {
   } = {}): Promise<unknown> {
     return new Promise((resolve, reject) => {
       let attempt = 0;
+      const connection = this.connection;
 
       const tryEmit = () => {
+        if (connection !== this.connection) {
+          reject(new Error("Disconnected"));
+          return;
+        }
         attempt++;
 
         this.socket.timeout(timeout).emit(event, data, (err: Error | null, ackValue: unknown) => {
@@ -96,8 +103,14 @@ export class SocketIOService {
     });
   }
 
+  /**
+   * Connect to the server as a new player. The server keeps a player's place in their session for some
+   * seconds after they are gone, which is only meant for a connection that was lost.
+   */
    async connect() {
+     await this.closing;
      if (this.socket.connected) { return true; }
+     this.socket.auth = { clientId: uuidv4() };
 
      const success$ = this.onConnect$.pipe(
        take(1),
@@ -114,11 +127,21 @@ export class SocketIOService {
   }
 
   /**
-   * Disconnect from the server. Diconnecting a not-connected socket will do nothing.
+   * Disconnect from the server, once what was just sent has arrived. Nothing is received any more from now on.
+   * Disconnecting a not-connected socket will do nothing but end its attempts to reconnect.
    */
   disconnect() {
-    if (this.socket.connected) {
+    if (this.closing || !this.socket.active) return;
+    this.connection++;
+    if (!this.socket.connected) {
       this.socket.disconnect();
+      this.socket.sendBuffer = [];
+      return;
     }
+    this.closing = new Promise(resolve => setTimeout(() => {
+      this.socket.disconnect();
+      this.closing = null;
+      resolve();
+    }, CLOSING_TIME));
   }
 }

@@ -4,23 +4,24 @@
  * device. Every call fails soft: private windows and blocked storage just keep nothing.
  */
 
-import type {GameSeries} from './emulatorGame';
+import {knownAdvanceWarsRom} from './advanceWarsRom';
 
 const DB_NAME = 'celio-emulator';
 const DB_VERSION = 1;
 const GAMES = 'games';
 // ROM bytes are kept apart so listing the games doesn't read them
 const ROMS = 'roms';
+const SERIES = 'advanceWars';
 
 export interface StoredGame {
   /** CRC-32 of the ROM */
   id: string;
-  /** e.g. "Pokémon FireRed" */
+  /** e.g. "Advance Wars 2" */
   title: string;
   /** Name of the ROM dump, or of the ROM file when it isn't a known dump */
   name: string;
-  /** The series of the page it was last played on; games kept before any ROM played don't have it */
-  series?: GameSeries;
+  /** The games it was played as; the store can hold other games from before this client was for Advance Wars alone */
+  series?: string;
   save: Uint8Array | null;
   /** The game saved since its save was last downloaded */
   unsaved: boolean;
@@ -72,7 +73,8 @@ export class GameStore {
       const games = await this.run<StoredGame[]>([GAMES], 'readonly', (tx, done) => {
         tx.objectStore(GAMES).getAll().onsuccess = (e) => done((e.target as IDBRequest<StoredGame[]>).result);
       });
-      return (games ?? []).sort((a, b) => b.playedAt - a.playedAt);
+      return (games ?? []).filter(game => game.series === SERIES || (!game.series && knownAdvanceWarsRom(game.id)))
+        .sort((a, b) => b.playedAt - a.playedAt);
     } catch {
       return [];
     }
@@ -98,7 +100,7 @@ export class GameStore {
   }
 
   /** Keeps a game that was just started (its ROM is stored once). */
-  put(game: { id: string; title: string; name: string; series: GameSeries; rom: Uint8Array; save: Uint8Array | null; unsaved: boolean }): Promise<boolean> {
+  put(game: { id: string; title: string; name: string; rom: Uint8Array; save: Uint8Array | null; unsaved: boolean }): Promise<boolean> {
     return this.write(async () => {
       try {
         const now = Date.now();
@@ -108,7 +110,7 @@ export class GameStore {
             const old = (e.target as IDBRequest<StoredGame | undefined>).result;
             if (!old) tx.objectStore(ROMS).put(game.rom.slice().buffer, game.id);
             const stored: StoredGame = {
-              id: game.id, title: game.title, name: game.name, series: game.series, save: game.save, unsaved: game.unsaved,
+              id: game.id, title: game.title, name: game.name, series: SERIES, save: game.save, unsaved: game.unsaved,
               addedAt: old?.addedAt ?? now, playedAt: now,
             };
             games.put(stored);

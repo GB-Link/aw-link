@@ -6,8 +6,8 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Gen3', 'ui-sans-serif', 'system-ui'],
-        mono: ['Gen3', 'ui-sans-serif', 'system-ui'],
+        sans: ['Jersey 15', 'ui-sans-serif', 'system-ui'],
+        display: ['Lilita One', 'ui-rounded', 'system-ui'],
       },
     },
   },

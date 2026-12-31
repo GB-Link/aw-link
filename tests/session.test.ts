@@ -234,3 +234,56 @@ test("Only the partner gets sessionClose when a player leaves a started session"
   expect(partnerClosed).toEqual(true);
   expect(leaverClosed).toEqual(false);
 });
+
+test("A new session right after leaving one", async () => {
+
+  const websocketServices = [new SocketIOService(), new SocketIOService()];
+  const [host, guest] = websocketServices.map(service => new PlayerSessionService(service));
+  const unexpected: string[] = [];
+  const sessionIds: string[] = [];
+
+  for (let round = 0; round < 3; round++) {
+    await websocketServices[0].connect();
+    const { id } = await host.createSession(2);
+    sessionIds.push(id);
+    await websocketServices[1].connect();
+    expect((await guest.enterSession(id)).full).toEqual(true);
+
+    const afterwards = [host, guest].flatMap((player, i) => [
+      player.sessionClose$.subscribe(() => unexpected.push(`player ${i + 1}: session closed`)),
+      player.partnerEvents$.subscribe(ready => { if (!ready) unexpected.push(`player ${i + 1}: partner left`); }),
+    ]);
+    await delay(300);
+    afterwards.forEach(subscription => subscription.unsubscribe());
+
+    [host, guest].forEach((player, i) => {
+      player.leaveSession();
+      websocketServices[i].disconnect();
+    });
+  }
+
+  expect(unexpected).toEqual([]);
+  expect(new Set(sessionIds).size).toEqual(3);
+});
+
+test("Nothing is received any more while disconnecting", async () => {
+
+  const websocketServices = [new SocketIOService(), new SocketIOService()];
+  const [host, guest] = websocketServices.map(service => new PlayerSessionService(service));
+  for (const service of websocketServices) await service.connect();
+  await guest.enterSession((await host.createSession(2)).id);
+
+  const events: string[] = [];
+  host.partnerEvents$.subscribe(ready => events.push(`host: partner ${ready ? 'ready' : 'left'}`));
+  host.sessionClose$.subscribe(() => events.push('host: closed'));
+  guest.sessionClose$.subscribe(() => events.push('guest: closed'));
+
+  host.leaveSession();
+  websocketServices[0].disconnect();
+  await delay(100);
+  guest.leaveSession();
+  websocketServices[1].disconnect();
+  await delay(600);
+
+  expect(events.filter(event => event.startsWith('host'))).toEqual([]);
+});

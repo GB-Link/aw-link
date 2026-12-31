@@ -32,7 +32,7 @@
 }
 
 /* Beside the page's steps: as large as the window's height leaves room for, with the buttons below */
-@media (pointer: fine) {
+@media not all and (pointer: coarse) {
   .emu-root:not(.emu-full) .emu-game {
     max-width: min(100%, calc((100dvh - 18rem) * var(--emu-aspect)));
   }
@@ -99,6 +99,7 @@
 
 .emu-view {
   display: flex;
+  align-items: center;
   flex: none;
   gap: 0.25rem;
 }
@@ -159,23 +160,17 @@
   grid-column: span 3;
 }
 
-/* With Back to page first: two rows of three */
-.emu-toolbar.emu-toolbar-six > .btn {
-  grid-column: span 2;
-}
-
 @container emu-tools (max-width: 30rem) {
   .emu-toolbar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .emu-toolbar > .btn,
-  .emu-toolbar > .btn:nth-of-type(n + 4),
-  .emu-toolbar.emu-toolbar-six > .btn {
+  .emu-toolbar > .btn:nth-of-type(n + 4) {
     grid-column: auto;
   }
 
-  .emu-toolbar:not(.emu-toolbar-six) > .btn:last-of-type {
+  .emu-toolbar > .btn:last-of-type {
     grid-column: span 2;
   }
 }
@@ -186,7 +181,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .emu-toolbar:not(.emu-toolbar-six) > .btn:last-of-type {
+  .emu-toolbar > .btn:last-of-type {
     grid-column: auto;
   }
 }
@@ -241,15 +236,16 @@
 .emu-key {
   display: grid;
   place-items: center;
-  font-family: 'Gen3', sans-serif;
+  font-family: var(--font-display);
   font-size: 1.5rem;
   color: #fff;
-  background: #3b3f52;
+  background: #3b3a68;
+  border: 2px solid var(--line);
   border-radius: 0.5rem;
 }
 
 .emu-key.pressed {
-  background: #6b73d6;
+  background: #d63c1d;
 }
 
 .emu-shoulders,
@@ -464,10 +460,6 @@
 }
 
 /* In a window of its own: the picture as large as the window leaves room for, the buttons below */
-:host(.emu-host-popped) {
-  height: 100%;
-}
-
 .emu-popped:not(.emu-full),
 .emu-popped:not(.emu-full) .emu-game {
   height: 100%;

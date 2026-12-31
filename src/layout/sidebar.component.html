@@ -1,108 +1,42 @@
-<div class="h-screen w-67 bg-sidebar flex flex-col">
-  <div class="flex-1 min-h-0">
-    <ul class="menu flex-col flex-nowrap w-[19em] md:h-[33em]">
-      <li class="flex-1">
-        <a routerLink="/onlineLink" class="box-menu w-full font-Gen3 text-2xl menu-item-unselected" routerLinkActive="menu-item" [routerLinkActiveOptions]="{ exact: true }">
-          Online Link
-        </a>
-        <span class="absolute top-1.5 right-0.5  px-2 py-0.5 rounded-full">
-          <div class="tooltip before:text-2xl tooltip-bottom font-Gen3" data-tip="Link online using a physical Gameboy Advance">
-            <svg class="size-[1.4em]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-              <g fill="currentColor" stroke-linejoin="miter" stroke-linecap="butt">
-                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></circle>
-                <path d="m12,17v-5.5c0-.276-.224-.5-.5-.5h-1.5" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></path>
-                <circle cx="12" cy="7.25" r="1.25" fill="currentColor" stroke-width="2"></circle>
-              </g>
-            </svg>
-          </div>
-        </span>
-      </li>
-      <li class="flex flex-1">
-        <a routerLink="/emulatorOnlineLink" class="box-menu w-full font-Gen3 text-2xl menu-item-unselected" routerLinkActive="menu-item" [routerLinkActiveOptions]="{ exact: true }">
-          Online Emulator Link
-        </a>
-        <span class="absolute top-1.5 right-0.5  px-2 py-0.5 rounded-full">
-          <div class="tooltip before:text-2xl tooltip-bottom font-Gen3" data-tip="Link online using an emulator, mGBA or the one in your browser">
-            <svg class="size-[1.4em]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-              <g fill="currentColor" stroke-linejoin="miter" stroke-linecap="butt">
-                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></circle>
-                <path d="m12,17v-5.5c0-.276-.224-.5-.5-.5h-1.5" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></path>
-                <circle cx="12" cy="7.25" r="1.25" fill="currentColor" stroke-width="2"></circle>
-              </g>
-            </svg>
-          </div>
-        </span>
-      </li>
-      <li class="flex flex-1">
-        <a routerLink="/emulatorLink" class="box-menu w-full font-Gen3 text-2xl menu-item-unselected" routerLinkActive="menu-item" [routerLinkActiveOptions]="{ exact: true }">
-          Local Emulator Link
-        </a>
-        <span class="absolute top-1.5 right-0.5  px-2 py-0.5 rounded-full">
-          <div class="tooltip before:text-2xl tooltip-bottom font-Gen3" data-tip="Link a Game Boy Advance on your Celio-Device to an emulator, mGBA or the one in your browser">
-            <svg class="size-[1.4em]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-              <g fill="currentColor" stroke-linejoin="miter" stroke-linecap="butt">
-                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></circle>
-                <path d="m12,17v-5.5c0-.276-.224-.5-.5-.5h-1.5" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></path>
-                <circle cx="12" cy="7.25" r="1.25" fill="currentColor" stroke-width="2"></circle>
-              </g>
-            </svg>
-          </div>
-        </span>
-      </li>
-      <li class="flex-1">
-        <a routerLink="/tradeEmu" class="box-menu w-full font-Gen3 text-2xl menu-item-unselected" routerLinkActive="menu-item" [routerLinkActiveOptions]="{ exact: true }">
-          Trade Simulation
-        </a>
-        <span class="absolute top-1.5 right-0.5  px-2 py-0.5 rounded-full">
-          <div class="tooltip before:text-2xl tooltip-bottom font-Gen3" data-tip="Simulate a trade with a Game Boy Advance, or with your game in the browser. Supports .ek3 and .pk3 files">
-            <svg class="size-[1.4em]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-              <g fill="currentColor" stroke-linejoin="miter" stroke-linecap="butt">
-                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></circle>
-                <path d="m12,17v-5.5c0-.276-.224-.5-.5-.5h-1.5" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></path>
-                <circle cx="12" cy="7.25" r="1.25" fill="currentColor" stroke-width="2"></circle>
-              </g>
-            </svg>
-          </div>
-        </span>
-      </li>
-      <li class="flex-1 bg-sidebar" aria-hidden="true"></li>
-      <li class="flex-1">
-        <a routerLink="/advanceWarsLink" class="box-menu w-full font-Gen3 text-2xl menu-item-unselected" routerLinkActive="menu-item" [routerLinkActiveOptions]="{ exact: true }">
-          Advance Wars
-        </a>
-        <span class="absolute top-1.5 right-0.5  px-2 py-0.5 rounded-full">
-          <div class="tooltip before:text-2xl tooltip-bottom font-Gen3" data-tip="Link Advance Wars 1 or 2 online, with a Game Boy Advance or with your game in the browser">
-            <svg class="size-[1.4em]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-              <g fill="currentColor" stroke-linejoin="miter" stroke-linecap="butt">
-                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></circle>
-                <path d="m12,17v-5.5c0-.276-.224-.5-.5-.5h-1.5" fill="none" stroke="currentColor" stroke-linecap="square" stroke-miterlimit="10" stroke-width="2"></path>
-                <circle cx="12" cy="7.25" r="1.25" fill="currentColor" stroke-width="2"></circle>
-              </g>
-            </svg>
-          </div>
-        </span>
-      </li>
-    </ul>
+<div class="sidebar h-full w-67 flex flex-col gap-6 py-5 overflow-x-hidden overflow-y-auto" (scroll)="closeArtMenu()">
+  <div class="flex items-end gap-1 px-4 font-display uppercase leading-[0.95] text-[2.6rem] tracking-wide" aria-hidden="true">
+    <div>
+      @for (word of siteName; track word; let i = $index) {
+        <div class="outlined" [style.margin-left.rem]="i * 1.4" [style.--outline]="i ? '#a3211f' : '#24379f'">{{ word }}</div>
+      }
+    </div>
+    <wars-sprite name="tank" class="w-14! h-14!"></wars-sprite>
   </div>
 
-  <ul class="menu flex-col w-[19em] {{ fromLauncher ? 'h-[17.25em]' : 'h-[11.5em]' }}">
-    @if (fromLauncher) {
-    <li class="flex-1">
-      <a [href]="launcherUrl" class="box-menu w-full font-Gen3 text-2xl menu-item-unselected">
-        Return to Launcher
-      </a>
-    </li>
-    }
-    <li class="flex-1">
-      <a href="https://gblink.io/" target="_blank" class="box-menu w-full font-Gen3 text-2xl menu-item-unselected" routerLinkActive="menu-item" [routerLinkActiveOptions]="{ exact: true }">
-        Get Hardware
-      </a>
-    </li>
-    <li class="flex-1">
-      <a href="https://github.com/Celio-Link/Celio-Client" target="_blank" class="box-menu w-full font-Gen3 text-2xl menu-item-unselected" routerLinkActive="menu-item" [routerLinkActiveOptions]="{ exact: true }">
-        View on Github
-      </a>
-    </li>
-  </ul>
+  <nav class="flex flex-col gap-3" aria-label="Pages">
+    <a routerLink="/advanceWarsLink" routerLinkActive="bar-chosen" ariaCurrentWhenActive="page" class="bar" style="--bar: #3f8f35">Online Link</a>
+    <a routerLink="/maps" routerLinkActive="bar-chosen" ariaCurrentWhenActive="page" class="bar" style="--bar: #d4552c">Design Maps</a>
+  </nav>
 
+  <nav class="mt-auto flex flex-col gap-2" aria-label="More">
+    @if (fromLauncher) {
+      <a [href]="launcherUrl" class="bar bar-small">Return to Launcher</a>
+    }
+    <a [href]="hardwareUrl" target="_blank" rel="noopener" class="bar bar-small">Get Hardware</a>
+    <a [href]="sourceUrl" target="_blank" rel="noopener" class="bar bar-small">View on GitHub</a>
+    <button type="button" class="bar bar-small text-left cursor-pointer" (click)="themeToggle.emit()">{{ dark ? 'Light Mode' : 'Dark Mode' }}</button>
+    <button #artButton type="button" popovertarget="page-art" class="bar bar-small text-left cursor-pointer" [class.bar-chosen]="isArtMenuOpen()"
+      [attr.aria-expanded]="isArtMenuOpen()">Page Art</button>
+  </nav>
+</div>
+
+<div #artMenu id="page-art" popover class="art-menu" role="group" aria-label="Page art" (beforetoggle)="placeArtMenu($event)">
+  <div class="flex flex-col sm:flex-row gap-2">
+    @for (choice of artChoices(); track choice.value) {
+      <button type="button" class="bar bar-small text-left" [class.bar-chosen]="choice.value === art.choice()" [attr.aria-pressed]="choice.value === art.choice()"
+        [disabled]="!choice.isHere" (click)="chooseArt(choice.value)">{{ choice.title }}</button>
+    }
+  </div>
+  <p class="text-lg leading-tight">
+    {{ hasGameArt() ? 'Taken from your own ROM. Maps are always shown in the art of their game.' : 'Open your Advance Wars ROM with Play in Browser once, and the page takes its art.' }}
+  </p>
+  <p class="text-lg leading-tight">
+    3D models by <a class="underline" [href]="artistUrl" target="_blank" rel="noopener">Nova Odos</a>, rendered for this page
+    (<a class="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).
+  </p>
 </div>

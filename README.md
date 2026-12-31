@@ -1,144 +1,93 @@
-# Celio-Client
+# AW Link
 
-## TL;DR
+Play **Advance Wars** and **Advance Wars 2** online with up to four players, on a real Game Boy Advance or in your browser, and draw, keep and share your own maps.
 
-This project enables Pokémon Generation 3 games on real Game Boy Advance hardware to **Trade, Battle, and Record Mix online**.
+## What you need
 
-### Supported Games
+- Advance Wars or Advance Wars 2 from the USA or Europe, or the Japanese Game Boy Wars Advance 1+2, which has both games. Everyone who plays together needs the same game, but copies from different regions play together here.
+- To play on a Game Boy Advance: a GB-Link adapter with firmware 3.0.2 or newer (https://gblink.io/), a Game Boy Advance link cable, and Chrome, Edge or Firefox 151 or newer.
+- To play in the browser: your own copy of the game as a ROM file, and its save file if you have one.
 
-- Pokémon Ruby  
-- Pokémon Sapphire  
-- Pokémon FireRed  
-- Pokémon LeafGreen  
-- Pokémon Emerald  
+## Play online
 
-### Requirements
+1. Open **Online Link**. Press **Connect via USB** for a GB-Link, or **Play in Browser**.
+2. Choose your game. With Game Boy Wars Advance 1+2, Advance Wars is the first game and Advance Wars 2 the second.
+3. Create a session and give its number to the other players, or enter the number they gave you. For three or four players, set the number of players before you create it.
+4. When everyone is there, press **Start**. Do this before you open the link menu in the game.
+5. In the game, choose Link Mode, then Multi-Pak. Once everyone is listed, player 1 presses START.
 
-To use this system, you need:
+Your games stay on the same setup screens, also with copies from different regions, and everyone can press buttons at any time. Your button presses take effect a moment later than usual, because the other games wait for them too.
 
-- A **Celio-Device** (hardware dongle)
-- A **Game Boy Advance link cable**
-- A browser with WebUSB (Chromium-based — Chrome/Edge) or WebSerial (Firefox 151+)
+A match on a custom map takes about half a minute to start, because the map goes to the other players first.
 
-The web client is available at:  
-https://celi0.link  
+American, European and Japanese copies of the same game can play together. Only leave out the 4-player map Battle Cube in Advance Wars when a European copy plays with an American or Japanese one: the European game has a different version of it.
 
-> ℹ Chromium browsers use WebUSB. Firefox 151+ is supported via WebSerial (the
-> connect button falls back to "Connect Serial" automatically when WebUSB is unavailable).
+## Design maps
 
----
+**Design Maps** copies the maps you make in the game's map designer to the page, lets you draw new ones, and puts maps from the page into your game.
 
-## Overview
+**Get a map from your game**
 
-This repository contains the **web client** for the Celio-Device.
+1. Connect your GB-Link or load your game in the browser.
+2. Press **Get a map** (with a GB-Link, choose which game you have).
+3. In the game, open Link Mode (Link in Advance Wars 2), then Trade Maps. Press START when the page says so.
+4. Pick the map in the game. It appears under **My Maps**.
 
-The client acts as a frontend that communicates with the Celio-Device via WebUSB and allows it to operate in one of two mutually exclusive modes:
+**Put a map into your game**
 
-- **Online Link Mode**
-- **Trade Emulation Mode**
+1. Press **Send to game** on the map.
+2. In the game, open Trade Maps and press START when the page says so.
+3. Pick the place to save it in. A map that is already there is replaced.
 
-The device can only operate in **one mode at a time**.
+A map only fits the game it was made in: Advance Wars maps don't go into Advance Wars 2, or the other way round.
 
-A mode is activated when the user presses either:
+**Draw maps on the page**
 
-- **"Start"** (Online Link Mode)
-- **"Upload Pokémon"** (Trade Emulation Mode)
+- **New map** starts an empty map, and **Edit** changes one you have. Choose a terrain or a unit and paint with the mouse or a finger.
+- **Fill** changes a whole area at once. **Mirror** paints the other half of the map along with yours, so both sides stay fair.
+- Coasts, roads, rivers and pipes take the right shape by themselves. The line above the map tells you what is still missing before the map can be played.
+- With a keyboard, the arrow keys move over the map and Enter paints. Ctrl+Z takes a step back.
+- **Save** keeps the map under **My Maps**. **Save as new map** keeps the old one too.
+- The **Example Maps** are ready to play, some with armies already on the map. Add one to your maps to send it to your game or to change it.
 
----
+**Keep and share maps**
 
-## Firmware
+- The pencil next to a map's name renames it. A name has at most 12 characters.
+- **Download** saves a map as a file, `.aw1map` or `.aw2map`. It holds the map just as the game keeps it in its save. **Add map files** brings files back, or drop them on the page.
+- **Copy link** gives you a link with the map in it. Whoever opens it sees the map and can add it to their own. The map is in the link itself, not on a server, so the link always shows the map as it was when you copied it.
+- The page keeps your maps in this browser. Download the ones you don't want to lose.
 
-If you want to build your own Celio-Device, see the firmware project:
+## Playing in the browser
 
-https://github.com/Celio-Link/Celio-Firmware
-
----
-
-# Online Link Mode
-
-Online Link Mode allows users to create or join an online session via the Celio-Server.
-
-## How it works
-
-1. A user creates a session.
-2. The creator automatically joins the session.
-3. The generated Session ID can be shared with another player.
-4. Once both players are connected, press **"Start"**.
-5. Celio-Link now behaves like a physical GBA link cable.
-
-From this point on, players can:
-
-- Enter the Pokémon Center communication room
-- Battle
-- Trade
-- Record Mix
-
-When both players leave the in-game communication room, the session is automatically deleted.
-
-## Play in Browser
-
-You can also play without a Celio-Device. On the Online Emulator Link page, choose
-**"Play in Browser"** as the emulator and then your game's ROM, with its save file if you have
-one. The game runs in the page and links like a Game Boy Advance on a Celio-Device, so players
-in the browser and players on real hardware can share a session.
-
-- It takes clean dumps of your own Ruby, Sapphire, Emerald, FireRed and LeafGreen cartridges.
-- The browser keeps your game and its progress, so you can play again without choosing the
-  files. **"Download save"** saves your progress as a file; a dot on the button shows that the
-  game has saved since your last download.
-- The arrow keys move. X is A, Z is B, A and S are L and R, Enter is Start and Space is
-  Select. Game controllers work too, and phones and tablets show buttons on the screen.
-- You can create or join a session while you choose your game; **"Start"** waits until the
-  game is running.
+- The arrow keys move. X is A, Z is B, A and S are L and R, Enter is Start and Space is Select. Game controllers work too, and phones and tablets show buttons on the screen.
+- The browser keeps your game and its progress. **Download save** saves your progress as a file; a dot on the button means the game has saved since your last download.
 - While the link is on, the game can't be changed, reset, given another save or closed.
-  **"Close"** goes back to choosing the emulator.
-- The game in the browser can trade on the Trade Simulation page too, and stays loaded
-  when you switch between the pages.
-- On the Local Emulator Link page, choose **"Play in Browser"** as the emulator to link the
-  game in the browser with the Game Boy Advance on your Celio-Device, without a server.
+- **Pop out** moves the game into a window of its own, and **Back to page** brings it back. Closing the window brings it back too. Phones and tablets always play in the page.
 
----
+## The art of the page
 
-# Trade Emulation Mode
+- The page shows its maps, buildings and units as 3D models at first. Once you have opened Advance Wars or Advance Wars 2 with **Play in Browser**, it shows the game's real pictures instead. It takes them from your ROM, which stays in your browser: nothing is uploaded, and no art of the games comes with this page.
+- With both games there, the page uses the art of Advance Wars. **Page Art** at the bottom of the menu switches between the 3D models, Advance Wars and Advance Wars 2.
+- Maps are always shown in the art of the game they are for, in the lists and in the editor. A map of a game you haven't opened is shown with the 3D models.
+- Removing a game from the browser takes its art away too.
+- Every map can be seen in 3D: press **3D** on its picture, or switch between **2D** and **3D** in the large view and in the editor. Turn and zoom it with the mouse or your fingers, and click a ground unit to see it move and attack. This is always there, also with the art of your ROM.
 
-Trade Emulation Mode allows users to simulate a trade with Pokémon of their choosing.
-
-## How it works
-
-1. Connect the Celio-Device, or press **"Play in Browser"** and choose your game.
-2. Upload up to **6 Pokémon files**.
-   - Supported formats:
-     - `.pk3`
-     - `.ek3`
-   - Files can be created using tools like PKHeX or downloaded.
-3. Press **"Upload Pokémon"**.
-4. In-game, talk to the Pokémon Center clerk to start a trade.
-5. Trade your in-game Pokémon with the uploaded Pokémon.
-
-When all trades are complete, simply leave the trade room.  
-The connection will close automatically.
-
----
-
-# Development
-
-This project was generated using Angular CLI v20.1.6.
-
-## Development Server
-
-To start a local development server:
+## Run it yourself
 
 ```bash
-ng serve
+npm ci
+npx ng serve
 ```
 
-## Staging
+`npx ng build` builds the site into `dist/`. The address of the server that connects the players is in `src/environments/`.
 
-`ng build --configuration staging` (or `ng serve --configuration staging`) builds the client
-for the staging server.
+The emulator in `public/emulator/` is built with `emulator/build.sh`, which needs podman.
 
-## Browser emulator
+## Credits
 
-The emulator in `public/emulator/` is mGBA's Game Boy Advance core built for the web, together
-with `emulator/gba_emu.c`. `emulator/build.sh` rebuilds it; it needs podman. mGBA is under the
-Mozilla Public License 2.0 (`public/emulator/LICENSE-mGBA.txt`).
+- AW Link is built on Celio Link by Essometer: https://github.com/Celio-Link/Celio-Client
+- The emulator is mGBA, under the Mozilla Public License 2.0: https://mgba.io/
+- The 3D models of the units, buildings and terrain are by Nova Odos, under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/): https://sketchfab.com/novaodos. What was changed for this page is in `public/art/LICENSE.txt`.
+- Fonts, under the SIL Open Font License: Lilita One by Juan Montoreano, Jersey 15 by the Soft Type Project
+
+AW Link is under the GNU General Public License 3.0, see `LICENSE.txt`. It is not affiliated with Nintendo or Intelligent Systems.

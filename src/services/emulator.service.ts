@@ -2,9 +2,9 @@ import {Injectable, NgZone, signal} from '@angular/core';
 import {GbaEmulator} from '../emulator/gbaEmulator';
 import {EmulatorInput} from '../emulator/emulatorInput';
 import {GameStore, StoredGame} from '../emulator/gameStore';
-import {describeGame, EmulatorGame, GameSeries, identifyGame, knownSeries} from '../emulator/emulatorGame';
-import {crc32} from '../emulator/pokemonRom';
-import {LinkAdapter} from '../emulator/link/linkAdapter';
+import {describeGame, EmulatorGame, identifyGame} from '../emulator/emulatorGame';
+import {crc32} from '../emulator/rom';
+import {AdvanceWarsLinkAdapter} from '../emulator/link/advanceWarsLinkAdapter';
 
 const EMULATOR_URL = 'emulator/';
 const MUTED_KEY = 'celio-emulator-muted';
@@ -29,12 +29,14 @@ export class EmulatorService {
   /** The Game Boy Player frame is shown around the game's screen. */
   readonly frame = signal(readFrame());
   readonly library = signal<StoredGame[]>([]);
+  /** The library has been read once: until then it is empty. */
+  readonly libraryRead = signal(false);
   /** A game or a save is being opened. */
   readonly starting = signal(false);
 
   private emulator: GbaEmulator | null = null;
   private emulatorLoad: Promise<GbaEmulator> | null = null;
-  private adapter: LinkAdapter | null = null;
+  private adapter: AdvanceWarsLinkAdapter | null = null;
   private input: EmulatorInput | null = null;
   private readonly store = new GameStore();
   private gameId: string | null = null;
@@ -53,7 +55,7 @@ export class EmulatorService {
   }
 
   /** The link adapter of the emulated GBA, for the link session. */
-  get linkAdapter(): LinkAdapter | null {
+  get linkAdapter(): AdvanceWarsLinkAdapter | null {
     return this.adapter;
   }
 
@@ -64,6 +66,7 @@ export class EmulatorService {
 
   async refreshLibrary(): Promise<void> {
     this.library.set(await this.store.list());
+    this.libraryRead.set(true);
   }
 
   /** Loads the emulator without a game, so a page can link through it while the player chooses one. */
@@ -77,11 +80,11 @@ export class EmulatorService {
   }
 
   /**
-   * Plays the chosen files: a ROM, linked as the page's series, optionally with its save. A save on
-   * its own replaces the save of the loaded game. Call from a user gesture (it starts the sound).
+   * Plays the chosen files: a ROM, optionally with its save. A save on its own replaces the save of
+   * the loaded game. Call from a user gesture (it starts the sound).
    */
-  openFiles(files: File[], series: GameSeries): Promise<OpenResult> {
-    return this.exclusive(() => this.open(files, series));
+  openFiles(files: File[]): Promise<OpenResult> {
+    return this.exclusive(() => this.open(files));
   }
 
   /** The kept game a ROM file belongs to has progress that was never downloaded. */
@@ -90,24 +93,18 @@ export class EmulatorService {
     return this.library().some(game => game.id === id && game.unsaved);
   }
 
-  /** The kept games of a series. */
-  kept(series: GameSeries): StoredGame[] {
-    return this.library().filter(game => (game.series ?? knownSeries(game.id)) === series);
-  }
-
-  /** A page of a series opened: a loaded game of the other series is closed (its save stays kept). */
-  useSeries(series: GameSeries): void {
-    const game = this.game();
-    if (game && game.series !== series && !this.linkActive) this.closeGame();
-  }
-
-  /** Plays a game kept in this browser, linked as the page's series. */
-  playStored(id: string, series: GameSeries): Promise<OpenResult> {
+  /** Plays a game kept in this browser. */
+  playStored(id: string): Promise<OpenResult> {
     return this.exclusive(async () => {
       const stored = await this.store.get(id);
       if (!stored) return { ok: false, message: 'That game isn\'t kept in this browser any more.' };
-      return this.start(stored.rom, describeGame(stored.id, stored.rom, series, stored.name), stored.save, stored.unsaved);
+      return this.start(stored.rom, describeGame(stored.id, stored.rom, stored.name), stored.save, stored.unsaved);
     });
+  }
+
+  /** The ROM of a game kept in this browser. */
+  async storedRom(id: string): Promise<Uint8Array | null> {
+    return (await this.store.get(id))?.rom ?? null;
   }
 
   async removeStored(id: string): Promise<void> {
@@ -126,7 +123,7 @@ export class EmulatorService {
     }
   }
 
-  private async open(files: File[], series: GameSeries): Promise<OpenResult> {
+  private async open(files: File[]): Promise<OpenResult> {
     const romFile = files.find(f => !/\.sav$/i.test(f.name));
     const saveFile = files.find(f => /\.sav$/i.test(f.name));
     if (!romFile) {
@@ -134,7 +131,7 @@ export class EmulatorService {
       return { ok: false, message: 'Choose your game\'s ROM (.gba), and its save (.sav) if you have one.' };
     }
     const rom = new Uint8Array(await romFile.arrayBuffer());
-    const check = identifyGame(rom, series, romFile.name);
+    const check = identifyGame(rom, romFile.name);
     let save: Uint8Array | null = null;
     let unsaved = false;
     if (saveFile) {
@@ -167,7 +164,7 @@ export class EmulatorService {
     this.unsaved.set(unsaved);
     // Its screen is already up when one game replaces another
     if (this.input) this.resume();
-    await this.store.put({ id: info.crc32, title: info.title, name: info.name, series: info.series, rom, save: save ?? emulator.getSave(), unsaved });
+    await this.store.put({ id: info.crc32, title: info.title, name: info.name, rom, save: save ?? emulator.getSave(), unsaved });
     await this.refreshLibrary();
     return { ok: true };
   }
@@ -306,7 +303,7 @@ export class EmulatorService {
       }));
     };
     this.emulator = emulator;
-    this.adapter = new LinkAdapter(emulator.linkPort());
+    this.adapter = new AdvanceWarsLinkAdapter(emulator.linkPort());
     return emulator;
   }
 }

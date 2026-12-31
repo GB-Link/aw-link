@@ -1,0 +1,15 @@
+The files in this folder are made from 3D models by Nova Odos (https://sketchfab.com/novaodos), licensed under
+Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
+
+- Advance Wars Land Units: https://sketchfab.com/3d-models/advance-wars-land-units-8b046f214f8a4f93b6242f48a1d592c2
+- Advance Wars Air & Naval Units: https://sketchfab.com/3d-models/none-0ae371e0e8e04cb1a01cd5a22cc3cf76
+- Advance Wars Infantry & Mech Units: https://sketchfab.com/3d-models/none-82c2bc4d266945cf8896204932a50a9c
+- Advance Wars Terrain Tiles: https://sketchfab.com/3d-models/advance-wars-terrain-tiles-54379e2508fe44b09e7dfc31392145d8
+
+Changes in models.webp: the models were lit, turned and scaled, rendered as small pictures, and some tiles were trimmed.
+Units and buildings have an outline, and the airport that nobody owns has another color.
+
+Changes in pieces.bin, units.bin and atlas.webp (the models themselves, as glTF files packed with gzip, and their texture):
+parts nobody sees were left out, some tiles were put together from two, and the texture holds only what these models use.
+
+The models are fan art based on Advance Wars by Nintendo and Intelligent Systems.

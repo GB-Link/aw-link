@@ -113,8 +113,11 @@ export class CelioSessionComponent {
       console.error("Could not connect to Server");
       return;
     }
+    this.sessionId = "";
     this.updateSessionState(SessionState.Waiting);
     sessionRequest().then(session => {
+      // The player left again before the server answered
+      if (this.state === SessionState.Start) return;
       this.createSessionEvent.emit();
       this.sessionId = session.id;
     }).catch(error => {

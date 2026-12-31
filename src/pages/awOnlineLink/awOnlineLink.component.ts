@@ -1,4 +1,4 @@
-import {ChangeDetectorRef, Component, effect, inject, untracked, ViewChild} from '@angular/core';
+import {ChangeDetectorRef, Component, effect, inject, signal, untracked, ViewChild} from '@angular/core';
 import { NgClass, NgIf } from '@angular/common';
 
 import {CancelCommand, LinkMode} from '../../shared/linkExchange/common';
@@ -10,12 +10,16 @@ import {LinkDeviceUtils} from '../../shared/linkDeviceUtils';
 import {CommandEmitterSocketIO} from '../../shared/linkExchange/commandEmitter/commandEmitter.socketIO';
 import {LinkDeviceService} from '../../services/linkdevice.service';
 import {StatusEmitterAbstract} from '../../shared/linkExchange/statusEmitter/statusEmitter.abstract';
+import {StatusEmitterGameRelay} from '../../shared/linkExchange/statusEmitter/statusEmitter.gameRelay';
 import {StatusEmitterEmulator} from '../../shared/linkExchange/statusEmitter/statusEmitter.emulator';
 import {StatusEmitterLinkDevice} from '../../shared/linkExchange/statusEmitter/statusEmitter.linkDevice';
 import {CelioPageAbstract} from '../shared/celioPage.abstact';
 import {CelioConnectionStatusComponent} from '../../component/panel/connect/connect.component';
 import {CelioSessionComponent, SessionState} from '../../component/panel/session/session.compomemt';
 import {EmulatorComponent} from '../../component/emulator/emulator.component';
+import {CountryComponent} from '../../component/country/country.component';
+import {SpriteComponent} from '../../component/sprite/sprite.component';
+import {Army} from '../../maps/terrain';
 import {EmulatorService} from '../../services/emulator.service';
 import {EmulatorWindowService} from '../../services/emulatorWindow.service';
 import {ToastService} from '../../services/toast.service';
@@ -41,7 +45,9 @@ type LinkDevice = 'usb' | 'emulator';
     NgClass,
     CelioConnectionStatusComponent,
     CelioSessionComponent,
-    EmulatorComponent
+    EmulatorComponent,
+    CountryComponent,
+    SpriteComponent
   ],
   templateUrl: './awOnlineLink.component.html'
 })
@@ -51,18 +57,23 @@ export class AwOnlineLinkComponent extends CelioPageAbstract<StepsState>{
 
   private linkDeviceService = inject(LinkDeviceService)
   protected emulatorService = inject(EmulatorService)
-  protected emulatorWindow = inject(EmulatorWindowService)
+  private emulatorWindow = inject(EmulatorWindowService)
 
   protected device: LinkDevice | null = null;
 
-  // Per-route (app.routes.ts): which firmware mode this page drives and the matching ready-screen copy.
+  // The Advance Wars the player linked over USB, and what the page says to do with it
   protected awVariant: number | undefined;
   // The Advance Wars the emulator's game links as, chosen by the player when neither its dump nor its header says
   private chosenVariant: { crc32: string; variant: GameVariant } | undefined;
   protected readyInstruction: string | undefined;
   protected preStartInstruction: string | undefined;
+  /** The players' games don't have all the same maps. */
+  protected readonly mapsDiffer = signal(false);
+  protected readonly mapsDifferText = 'Your games come from different regions. Don\'t play the 4-player map Battle Cube: '
+    + 'it is not the same in the European game, so the match would go wrong. All other maps are fine.';
 
   protected StepsState = StepsState;
+  protected readonly Army = Army;
 
   private disconnectSubscription: Subscription;
 
@@ -93,7 +104,10 @@ export class AwOnlineLinkComponent extends CelioPageAbstract<StepsState>{
 
   ngAfterViewInit() {
     this.sessionPanel.createSessionEvent.subscribe(() => {
-      this.sessionPanel.setLinkSession(new LinkExchangeSession(new CommandEmitterSocketIO(this.socket), this.createStatusEmitter()))
+      const relay = new StatusEmitterGameRelay(this.createStatusEmitter(), () => this.linkedVariant());
+      this.mapsDiffer.set(false);
+      relay.mapsDiffer$.subscribe(differ => this.mapsDiffer.set(differ));
+      this.sessionPanel.setLinkSession(new LinkExchangeSession(new CommandEmitterSocketIO(this.socket), relay));
     })
     this.sessionPanel.sessionStateChange.subscribe(state => {
       switch (state) {
@@ -110,6 +124,11 @@ export class AwOnlineLinkComponent extends CelioPageAbstract<StepsState>{
   ngOnDestroy() {
     this.disconnectSubscription.unsubscribe();
     this.sessionPanel.leaveSession();
+  }
+
+  /** The Advance Wars that is played, once the player has chosen it. */
+  private linkedVariant(): GameVariant | undefined {
+    return this.device === 'emulator' ? this.emulatorVariant() : this.awVariant;
   }
 
   /** The device the session talks to. */
@@ -139,17 +158,14 @@ export class AwOnlineLinkComponent extends CelioPageAbstract<StepsState>{
   }
 
   /**
-   * Loading a game moves on to the session, with the game in a window of its own; closing or
-   * changing it leaves the session and goes back to choosing one, in the page.
+   * Loading a game moves on to the session; closing or changing it leaves the session and goes
+   * back to choosing one.
    */
   private gameChanged(hasGame: boolean): void {
     if (this.device !== 'emulator') return;
     if (hasGame && this.isCurrentlyIn(StepsState.SelectGame)) {
-      // Browsers only open a window shortly after a click: when this one comes too late, Start opens it
-      this.emulatorWindow.open();
       this.advanceLinkState(StepsState.JoiningSession);
     } else if (!hasGame && this.hasReached(StepsState.JoiningSession)) {
-      this.emulatorWindow.close();
       this.advanceLinkState(StepsState.SelectGame);
       this.sessionPanel.leaveSession();
     }
@@ -160,6 +176,11 @@ export class AwOnlineLinkComponent extends CelioPageAbstract<StepsState>{
     this.sessionPanel.leaveSession();
     this.device = null;
     this.advanceLinkState(StepsState.ConnectingCelioDevice);
+  }
+
+  /** The game plays in the page, not in a window of its own. */
+  protected gameInPage(): boolean {
+    return this.device === 'emulator' && !!this.emulatorService.game() && !this.emulatorWindow.window();
   }
 
   /** The emulator needs its game before the link mode can start. */
@@ -197,7 +218,7 @@ export class AwOnlineLinkComponent extends CelioPageAbstract<StepsState>{
     this.preStartInstruction = "Connect your Game Boy Advance with the link cable, then press <b>Start</b> on this page "
       + "before you enter the Link Mode menu in " + (variant === 2 ? "Advance Wars 2" : "Advance Wars") + ".";
     this.readyInstruction = (variant === 2 ? "Advance Wars 2" : "Advance Wars")
-      + "<br>Link Mode is now ready! Tip: Advance through setup menus carefully to avoid desyncs. Transferring custom maps can take several minutes.";
+      + "<br>Link Mode is now ready! Sending a custom map to the other players takes about half a minute.";
     this.advanceLinkState(StepsState.JoiningSession);
   }
 
@@ -208,10 +229,8 @@ export class AwOnlineLinkComponent extends CelioPageAbstract<StepsState>{
   }
 
   start() {
-    const variant = this.device === 'emulator' ? this.emulatorVariant() : this.awVariant;
+    const variant = this.linkedVariant();
     if (this.device === 'emulator' && variant === undefined) return;
-    // Straight from the click on Start: the window opens even where loading the game was too late for it
-    if (this.device === 'emulator') this.emulatorWindow.open();
     const device = this.createStatusEmitter();
     LinkDeviceUtils.tryEnableLinkMode(device, LinkMode.advanceWars, variant)
       .then(() => {

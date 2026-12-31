@@ -1,18 +1,29 @@
 import {Observable, Subject} from 'rxjs';
 import {Command, CommandType, DATA_ARRAY_LENGTH, DataArray, LinkMode, LinkStatus, PlayerSettingsCommand, SetModeCommand} from '../../shared/linkExchange/common';
 import {GbaLinkPort, LinkRole, TRANSFER_CYCLES} from './gbaLinkPort';
-import {LinkModeAdapter} from './linkAdapter';
 import {AwProxy, AwState, GameVariant, Maw1StreamParser, maw1Serialize} from './awProtocol';
+import {STEP_PACKET} from './awSteps';
 
 const FRAME_CYCLES = 280896;
+/** A leader's game on a cable makes two transfers a frame, and six while a map is sent. */
 const PACKET_ROUND_CYCLES = FRAME_CYCLES / 2;
+const MAP_ROUND_CYCLES = FRAME_CYCLES / 6;
 const SYNC_ROUND_CYCLES = FRAME_CYCLES + 1024;
+/** The game goes faster when it is this many of the leader's steps behind, until it has caught up to so few. */
+const HURRY_FROM = 10;
+const HURRY_TO = 3;
+/**
+ * Without a step from the leader for this long, the game goes on without it. The leader's game keeps going until then, and
+ * is caught up with when the connection is back.
+ */
+const STEP_TIMEOUT_MS = 60000;
 /** Without a frame from a player for this long, the link is reported as reconnecting. */
 const LINK_TIMEOUT_MS = 4000;
 
 type ModuleState = 'idle' | 'awaitPlayerSettings' | 'awaitStart' | 'running';
 
-export class AdvanceWarsLinkAdapter implements LinkModeAdapter {
+/** The GB-Link adapter an emulated GBA is linked through: the firmware's Advance Wars mode (0x04), run in the page. */
+export class AdvanceWarsLinkAdapter {
   private readonly statusSubject = new Subject<LinkStatus>();
   private readonly dataSubject = new Subject<DataArray>();
   readonly status$: Observable<LinkStatus> = this.statusSubject.asObservable();
@@ -28,10 +39,12 @@ export class AdvanceWarsLinkAdapter implements LinkModeAdapter {
   /** now: the clock the keepalives and the link timeout go by, in ms. */
   constructor(private readonly port: GbaLinkPort, private readonly now: () => number = () => performance.now()) {}
 
+  /** True while the mode runs, from SetMode until it closes. */
   get active(): boolean {
     return this.state !== 'idle';
   }
 
+  /** A command for the adapter. Returns false for one the mode doesn't take. */
   command(command: Command): boolean {
     switch (command.type) {
       case CommandType.Cancel:
@@ -74,6 +87,7 @@ export class AdvanceWarsLinkAdapter implements LinkModeAdapter {
     }
   }
 
+  /** A data packet from the other players. */
   receive(data: ArrayLike<number>): void {
     this.section?.receive(data);
   }
@@ -122,6 +136,9 @@ class AwSection {
   private flushPending = false;
   private reportedReconnecting = false;
   private ended = false;
+  private hurries = false;
+  /** Since when the leader's next step is awaited, 0 while it isn't. */
+  private waitsSinceMs = 0;
 
   constructor(private readonly adapter: AdvanceWarsLinkAdapter, private readonly port: GbaLinkPort,
               private readonly now: () => number, variant: GameVariant,
@@ -131,6 +148,10 @@ class AwSection {
     }
     this.proxy = new AwProxy(variant, seat === 0, this.peerSeats.length, frame => {
       this.outbound.push(...maw1Serialize(frame));
+    }, {
+      seat,
+      room: DATA_ARRAY_LENGTH - 1,
+      send: bytes => this.adapter.emitData([STEP_PACKET | seat, ...bytes, ...new Array(DATA_ARRAY_LENGTH - 1 - bytes.length).fill(0)] as DataArray),
     });
     this.parsers = this.peerSeats.map((_, peer) => new Maw1StreamParser(frame => {
       this.proxy.applyNetFrame(peer, frame, this.now());
@@ -143,11 +164,7 @@ class AwSection {
   transferDone(rx: number): void {
     if (this.ended) return;
     this.proxy.onRound(rx, this.now());
-    this.port.stage(this.slots());
-    if (this.seat !== 0) {
-      const round = this.proxy.state >= AwState.Sync ? SYNC_ROUND_CYCLES : PACKET_ROUND_CYCLES;
-      this.port.clock(round - TRANSFER_CYCLES[this.playerCount]);
-    }
+    this.prepareTransfer();
     this.supervise();
     if (this.outbound.length && !this.flushPending) {
       this.flushPending = true;
@@ -158,13 +175,48 @@ class AwSection {
   receive(data: ArrayLike<number>): void {
     if (this.ended) return;
     // A packet's first byte is its sender's seat
-    const peer = this.peerSeats.indexOf(data[0]);
-    if (peer >= 0) this.parsers[peer].push(data, 1);
+    const peer = this.peerSeats.indexOf(data[0] & ~STEP_PACKET);
+    if (peer < 0) return;
+    if (data[0] & STEP_PACKET) {
+      this.proxy.receiveSteps(peer, data, this.now());
+      if (this.waitsSinceMs && !this.proxy.awaitsStep) this.prepareTransfer();
+    } else {
+      this.parsers[peer].push(data, 1);
+    }
+  }
+
+  /** The words for the next transfer, and when the link clocks it. */
+  private prepareTransfer(): void {
+    const { state, awaitsStep, ownWord, backlog, movesMap } = this.proxy;
+    // The leader's steps come one a frame
+    const round = awaitsStep || ownWord !== null ? FRAME_CYCLES
+      : state >= AwState.Sync ? SYNC_ROUND_CYCLES : movesMap ? MAP_ROUND_CYCLES : PACKET_ROUND_CYCLES;
+    const pause = round - TRANSFER_CYCLES[this.playerCount];
+    if (awaitsStep) {
+      this.waitsSinceMs = this.now() || 1;
+      this.port.wait(pause, () => this.stopped());
+      return;
+    }
+    this.waitsSinceMs = 0;
+    this.port.stage(this.slots(), ownWord);
+    if (this.seat === 0) return;
+    if (this.hurries ? backlog <= HURRY_TO : backlog >= HURRY_FROM) this.port.hurry(this.hurries = !this.hurries);
+    this.port.clock(pause);
+  }
+
+  /** The game stands still: the leader's next step isn't here. */
+  private stopped(): void {
+    if (this.ended || !this.waitsSinceMs) return;
+    this.supervise();
+    if (this.now() - this.waitsSinceMs < STEP_TIMEOUT_MS) return;
+    this.proxy.goOnAlone();
+    this.prepareTransfer();
   }
 
   end(): void {
     this.ended = true;
     this.outbound = [];
+    this.port.hurry(false);
   }
 
   /** The other players' words by slot. */

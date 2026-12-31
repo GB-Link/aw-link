@@ -1,11 +1,8 @@
 <div [class.opacity-100]="active" class="@container transition-opacity opacity-0 duration-500 ease-in-out">
   <div [class.opacity-100]="active" class="transition-opacity opacity-0 duration-500 ease-in-out">
-    <div class="box relative">
+    <div class="box">
 
-      <div *ngIf="state | isCurrentlyInState : SessionState.Start" class="flex flex-col @3xl:flex-row w-full min-h-[5rem] h-auto @3xl:h-[5rem] py-2 pb-10 @3xl:py-0 @3xl:pb-0">
-<!--        <div class="card rounded-box grid grow place-items-center">-->
-<!--          <button type="button" (click)="enterSession()" class="btn btn-lg whitespace-nowrap">Create<span class="hidden sm:inline"> Session</span></button>-->
-<!--        </div>-->
+      <div *ngIf="state | isCurrentlyInState : SessionState.Start" class="flex flex-col @3xl:flex-row w-full min-h-[4rem] gap-3 @3xl:gap-0">
         <div class="card rounded-box grid grow place-items-center">
           <div class="join w-full max-w-xs @lg:max-w-md @3xl:w-3xs">
             <input
@@ -18,14 +15,14 @@
               autocapitalize="off"
               spellcheck="false"
               placeholder="Players: 2"
-              class="input input-lg join-item min-w-0 flex-1 font-Gen3 text-2xl"
+              class="input input-lg join-item min-w-0 flex-1"
               (input)="onPlayerNumberInput($event)"
               (compositionend)="onPlayerNumberInput($event)"
               (keydown.enter)="createSession()" />
-            <button type="button" (click)="createSession()" class="btn btn-lg join-item shrink-0">Create</button>
+            <button type="button" (click)="createSession()" class="btn btn-lg btn-primary join-item shrink-0">Create</button>
           </div>
         </div>
-        <div class="divider @3xl:divider-horizontal"><div class="font-Gen3 text-4xl">OR</div></div>
+        <div class="divider @3xl:divider-horizontal"><div class="font-display">OR</div></div>
         <div class="card rounded-box grid grow place-items-center">
           <div class="join w-full max-w-xs @lg:max-w-md @3xl:w-3xs">
             <input
@@ -36,44 +33,45 @@
               autocapitalize="off"
               spellcheck="false"
               placeholder="Enter Session Id"
-              class="input input-lg join-item min-w-0 flex-1 font-Gen3 text-2xl"
+              class="input input-lg join-item min-w-0 flex-1"
               [value]="joinSessionId"
               (input)="onJoinSessionIdInput($event)"
               (compositionend)="onJoinSessionIdInput($event)"
               (keydown.enter)="joinSession()" />
-            <button type="button" (click)="joinSession()" [disabled]="!joinSessionId.trim()" class="btn btn-lg join-item shrink-0">Join</button>
+            <button type="button" (click)="joinSession()" [disabled]="!joinSessionId.trim()" class="btn btn-lg btn-secondary join-item shrink-0">Join</button>
           </div>
         </div>
       </div>
 
-      <div *ngIf="state | hasReachedState : SessionState.Waiting" class="flex flex-col @xl:flex-row w-full min-h-[5rem] gap-4 py-2 @xl:gap-2 @xl:py-0">
-        <div class="font-Gen3 text-4xl">
-          Connected to Session: <br>
-          {{sessionId}}
-          <button type="button" (click)="copySessionId()" class="btn text-2xl btn-sm">Copy</button>
+      <div *ngIf="state | hasReachedState : SessionState.Waiting" class="flex flex-col @xl:flex-row w-full min-h-[4rem] gap-4 @xl:items-center @xl:justify-between">
+        <div class="min-w-0">
+          <div class="box-title">Session</div>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="text-3xl break-all select-all">{{sessionId}}</span>
+            <button type="button" (click)="copySessionId()" [disabled]="!sessionId" class="btn btn-sm text-base">Copy</button>
+          </div>
         </div>
-        <button type="button" (click)="leaveSession()" class="btn btn-sm text-2xl self-end mt-4 @xl:mt-0 @xl:absolute @xl:bottom-3 @xl:right-2">Leave Session</button>
+        <button type="button" (click)="leaveSession()" class="btn btn-sm text-base self-start @xl:self-end">Leave Session</button>
       </div>
-      <img *ngIf="state | isCurrentlyInState : SessionState.Start" src="assets/down_arrow.png" class="animate-bob pointer-events-none absolute bottom-3 right-2 w-6 h-6 image-pixelated" />
+      <span *ngIf="state | isCurrentlyInState : SessionState.Start" class="next-arrow" aria-hidden="true"></span>
 
     </div>
-    <div class="divider"></div>
+    <div class="h-5"></div>
   </div>
 
   <div [class.opacity-100]="state | hasReachedState : SessionState.Waiting" class="transition-opacity opacity-0 duration-500 ease-in-out">
-    <div class="box relative">
-      <div *ngIf="state | isCurrentlyInState : SessionState.Waiting" class="flex w-full min-h-[5rem]">
-        <p class="font-Gen3 text-4xl waiting">
+    <div class="box">
+      <div *ngIf="state | isCurrentlyInState : SessionState.Waiting" class="flex w-full items-center min-h-[3rem]">
+        <p class="box-title waiting">
           Waiting for Partner<span class="dots"></span>
         </p>
       </div>
-      <div *ngIf="state | hasReachedState : SessionState.Commit" class="flex w-full min-h-[5rem]">
-        <p class="font-Gen3 text-4xl waiting">
-          Waiting for Partner... <br>
+      <div *ngIf="state | hasReachedState : SessionState.Commit" class="flex w-full items-center min-h-[3rem]">
+        <p class="box-title">
           Partner has connected!
         </p>
       </div>
     </div>
-    <div class="divider"></div>
+    <div class="h-5"></div>
   </div>
 </div>

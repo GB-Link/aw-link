@@ -1,9 +1,10 @@
 import {Injectable, NgZone, signal} from '@angular/core';
+import {SITE_NAME} from '../shared/site';
 
 // Wide enough for the emulator's buttons in one row, inside their panel box
 const WIDTH = 820;
 const HEIGHT = 700;
-const TITLE = 'Celio Link – Emulator';
+const TITLE = `${SITE_NAME} – Emulator`;
 
 interface DocumentPictureInPicture {
   requestWindow(options: { width: number; height: number }): Promise<Window>;

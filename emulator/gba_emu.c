@@ -7,7 +7,9 @@
  * the link fills in the other players' words) or a child (the link clocks the
  * transfers as the parent and the game sends in its own slot). Every finished
  * transfer is handed to JavaScript (Module.onLinkTransfer), which stages the
- * words of the next one and, for a child, when it starts. */
+ * words of the next one and, for a child, when it starts. JavaScript can also
+ * stage the word the game finds in its own slot, where a GBA on a cable has the
+ * one it sent. */
 #include <emscripten.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,6 +45,7 @@ enum LinkPhase {
 	PHASE_IDLE = 0,
 	PHASE_START,  /* LINK_CHILD: a transfer starts when the event fires */
 	PHASE_FINISH, /* a transfer finishes when the event fires */
+	PHASE_WAIT,   /* LINK_CHILD: the game stands still from when the event fires until the link clocks the next transfer */
 };
 
 static struct mCore* core = NULL;
@@ -69,6 +72,9 @@ static struct {
 	uint16_t rx;   /* the game's word in it */
 	int id;        /* multiplayer id the game reads, set by its first transfer */
 	uint16_t next[MAX_PLAYERS]; /* the other players' words for the next transfer, by slot */
+	int own;       /* the word the game is given in its own slot, -1: the one it sent */
+	uint32_t finished; /* when the last transfer finished */
+	bool stopped;  /* the game stands still */
 	int transfers;
 } port;
 
@@ -165,7 +171,7 @@ static void _linkFinish(struct GBA* gba, uint32_t cyclesLate) {
 	if (deliver) {
 		for (int i = 0; i < MAX_PLAYERS; ++i) {
 			uint16_t word = i < port.players ? port.next[i] : 0xFFFF;
-			gba->memory.io[(REG_SIOMULTI0 >> 1) + i] = i == port.seat ? rx : word;
+			gba->memory.io[(REG_SIOMULTI0 >> 1) + i] = i != port.seat ? word : port.own < 0 ? rx : port.own;
 		}
 		port.id = port.seat;
 		gba->sio.rcnt |= 1;
@@ -177,6 +183,8 @@ static void _linkFinish(struct GBA* gba, uint32_t cyclesLate) {
 	for (int i = 0; i < MAX_PLAYERS; ++i) {
 		port.next[i] = 0xFFFF;
 	}
+	port.own = -1;
+	port.finished = (uint32_t) mTimingCurrentTime(&gba->timing);
 	js_link_transfer(rx);
 }
 
@@ -191,6 +199,8 @@ static void _linkEvent(struct mTiming* timing, void* context, uint32_t cyclesLat
 		_linkBegin(gba, BAUD_115200);
 	} else if (port.phase == PHASE_FINISH) {
 		_linkFinish(gba, cyclesLate);
+	} else if (port.phase == PHASE_WAIT) {
+		port.stopped = true;
 	}
 }
 
@@ -219,6 +229,7 @@ static void _linkStop(void) {
 	}
 	port.phase = PHASE_IDLE;
 	port.answered = false;
+	port.stopped = false;
 }
 
 static void _linkInstall(void) {
@@ -240,13 +251,14 @@ EMSCRIPTEN_KEEPALIVE void emu_link_config(int role, int seat, int players) {
 	port.players = players < 2 ? 2 : players > MAX_PLAYERS ? MAX_PLAYERS : players;
 	port.seat = port.role == LINK_CHILD && seat > 0 && seat < port.players ? seat : 0;
 	port.id = 0;
+	port.own = -1;
 	for (int i = 0; i < MAX_PLAYERS; ++i) {
 		port.next[i] = 0xFFFF;
 	}
 	_linkSyncRegisters();
 }
 
-/* The other players' words for the next transfer, by slot; the game's own slot is ignored. */
+/* The other players' words for the next transfer, by slot; the game's own slot is ignored (see emu_link_stage_own). */
 EMSCRIPTEN_KEEPALIVE void emu_link_stage(int slot0, int slot1, int slot2, int slot3) {
 	port.next[0] = (uint16_t) slot0;
 	port.next[1] = (uint16_t) slot1;
@@ -254,15 +266,31 @@ EMSCRIPTEN_KEEPALIVE void emu_link_stage(int slot0, int slot1, int slot2, int sl
 	port.next[3] = (uint16_t) slot3;
 }
 
-/* LINK_CHILD: the next transfer starts this many cycles from now. */
-EMSCRIPTEN_KEEPALIVE void emu_link_clock(int cycles) {
+/* The word the game finds in its own slot after the next transfer, or -1 for the one it sends. */
+EMSCRIPTEN_KEEPALIVE void emu_link_stage_own(int word) {
+	port.own = word < 0 ? -1 : (word & 0xFFFF);
+}
+
+static void _linkSchedule(int phase, int cycles) {
 	struct GBA* gba = _gba();
 	if (!gba || port.role != LINK_CHILD || port.phase == PHASE_FINISH) {
 		return;
 	}
-	port.phase = PHASE_START;
+	port.stopped = false;
+	uint32_t since = (uint32_t) mTimingCurrentTime(&gba->timing) - port.finished;
+	port.phase = phase;
 	mTimingDeschedule(&gba->timing, &port.event);
-	mTimingSchedule(&gba->timing, &port.event, cycles > 0 ? cycles : 0);
+	mTimingSchedule(&gba->timing, &port.event, cycles > 0 && since < (uint32_t) cycles ? cycles - (int) since : 0);
+}
+
+/* LINK_CHILD: the next transfer starts this many cycles after the last one, or now if that is over. */
+EMSCRIPTEN_KEEPALIVE void emu_link_clock(int cycles) {
+	_linkSchedule(PHASE_START, cycles);
+}
+
+/* LINK_CHILD: this many cycles after the last transfer the game stands still, until emu_link_clock. No time passes for it. */
+EMSCRIPTEN_KEEPALIVE void emu_link_wait(int cycles) {
+	_linkSchedule(PHASE_WAIT, cycles);
 }
 
 /* Transfers finished since the game was loaded. */
@@ -364,7 +392,10 @@ EMSCRIPTEN_KEEPALIVE void emu_reset(void) {
 	port.phase = PHASE_IDLE;
 	port.answered = false;
 	port.id = 0;
+	port.own = -1;
+	port.stopped = false;
 	if (port.role == LINK_CHILD) {
+		port.finished = (uint32_t) mTimingCurrentTime(&_gba()->timing);
 		emu_link_clock(RESET_CLOCK_CYCLES);
 	}
 }
@@ -376,8 +407,8 @@ EMSCRIPTEN_KEEPALIVE void emu_set_keys(int keys) {
 	}
 }
 
-/* Runs the game for at least the given number of cycles (16777216 a second);
- * returns how many it ran. */
+/* Runs the game for at least the given number of cycles (16777216 a second), or
+ * until it stands still (emu_link_wait); returns how many it ran. */
 EMSCRIPTEN_KEEPALIVE int emu_run(int cycles) {
 	struct GBA* gba = _gba();
 	if (!gba || cycles <= 0) {
@@ -385,7 +416,7 @@ EMSCRIPTEN_KEEPALIVE int emu_run(int cycles) {
 	}
 	uint32_t start = (uint32_t) mTimingCurrentTime(&gba->timing);
 	uint32_t ran = 0;
-	while (ran < (uint32_t) cycles) {
+	while (ran < (uint32_t) cycles && !port.stopped) {
 		core->runLoop(core);
 		ran = (uint32_t) mTimingCurrentTime(&gba->timing) - start;
 	}

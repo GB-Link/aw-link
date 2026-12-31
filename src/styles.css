@@ -1,251 +1,599 @@
-@import "tailwindcss"; /* You can add global styles to this file, and also import other style files */
+@import "tailwindcss";
 @tailwind utilities;
-@plugin "daisyui"{
-  themes: light --default, dark --prefersdark, emerald, emerald-dark;
+@plugin "daisyui" {
+  themes: wars --default, wars-dark;
 }
 
 @plugin "daisyui/theme" {
-  name: "emerald";
-  default: false;
+  name: "wars";
+  default: true;
   prefersdark: false;
   color-scheme: "light";
-  --color-base-100: oklch(100% 0 0);
-  --color-base-200: oklch(93% 0 0);
-  --color-base-300: oklch(86% 0 0);
-  --color-base-content: oklch(35.519% 0.032 262.988);
-  --color-primary: #00ff9c;
-  --color-primary-content: oklch(33.387% 0.04 162.24);
-  --color-secondary: oklch(61.302% 0.202 261.294);
-  --color-secondary-content: oklch(100% 0 0);
-  --color-accent: oklch(72.772% 0.149 33.2);
-  --color-accent-content: oklch(0% 0 0);
-  --color-neutral: oklch(35.519% 0.032 262.988);
-  --color-neutral-content: oklch(98.462% 0.001 247.838);
-  --color-info: oklch(72.06% 0.191 231.6);
-  --color-info-content: oklch(0% 0 0);
-  --color-success: oklch(64.8% 0.15 160);
-  --color-success-content: oklch(0% 0 0);
-  --color-warning: oklch(84.71% 0.199 83.87);
-  --color-warning-content: oklch(0% 0 0);
-  --color-error: oklch(71.76% 0.221 22.18);
-  --color-error-content: oklch(0% 0 0);
-  --radius-selector: 1rem;
+  --color-base-100: #fffaf0;
+  --color-base-200: #f5e9cd;
+  --color-base-300: #dccfae;
+  --color-base-content: #23243a;
+  --color-primary: #d63c1d;
+  --color-primary-content: #ffffff;
+  --color-secondary: #3556d6;
+  --color-secondary-content: #ffffff;
+  --color-accent: #ffd84a;
+  --color-accent-content: #23243a;
+  --color-neutral: #3b3a68;
+  --color-neutral-content: #ffffff;
+  --color-info: #bcd4ff;
+  --color-info-content: #1b2a63;
+  --color-success: #2f8b3a;
+  --color-success-content: #ffffff;
+  --color-warning: #ffd84a;
+  --color-warning-content: #23243a;
+  --color-error: #c22a1c;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.5rem;
   --radius-field: 0.5rem;
-  --radius-box: 1rem;
+  --radius-box: 0.5rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
-  --border: 1px;
+  --border: 2px;
   --depth: 0;
   --noise: 0;
 }
 
 @plugin "daisyui/theme" {
-  name: "emerald-dark";
+  name: "wars-dark";
   default: false;
+  /* index.html goes by the system's setting: here it would win over a theme the user chose */
   prefersdark: false;
   color-scheme: "dark";
-  --color-base-100: oklch(22% 0.02 264);
-  --color-base-200: oklch(18% 0.02 264);
-  --color-base-300: oklch(28% 0.03 264);
-  --color-base-content: oklch(92% 0.01 264);
-  --color-primary: #00ff9c;
-  --color-primary-content: oklch(20% 0.04 162);
-  --color-secondary: #6b73d6;
-  --color-secondary-content: oklch(100% 0 0);
-  --color-accent: oklch(72.772% 0.149 33.2);
-  --color-accent-content: oklch(0% 0 0);
-  --color-neutral: oklch(28% 0.03 264);
-  --color-neutral-content: oklch(92% 0.01 264);
-  --color-info: oklch(72.06% 0.191 231.6);
-  --color-info-content: oklch(0% 0 0);
-  --color-success: oklch(64.8% 0.15 160);
-  --color-success-content: oklch(0% 0 0);
-  --color-warning: oklch(84.71% 0.199 83.87);
-  --color-warning-content: oklch(0% 0 0);
-  --color-error: oklch(71.76% 0.221 22.18);
-  --color-error-content: oklch(0% 0 0);
-  --radius-selector: 1rem;
+  --color-base-100: #2a2b49;
+  --color-base-200: #191a2f;
+  --color-base-300: #434572;
+  --color-base-content: #f3efe2;
+  --color-primary: #f0603c;
+  --color-primary-content: #1a0a05;
+  --color-secondary: #7f9bff;
+  --color-secondary-content: #0d1433;
+  --color-accent: #ffd84a;
+  --color-accent-content: #23243a;
+  --color-neutral: #4b4a80;
+  --color-neutral-content: #ffffff;
+  --color-info: #33488f;
+  --color-info-content: #e6edff;
+  --color-success: #6cc258;
+  --color-success-content: #0c2412;
+  --color-warning: #ffd84a;
+  --color-warning-content: #23243a;
+  --color-error: #ff8a75;
+  --color-error-content: #2d0905;
+  --radius-selector: 0.5rem;
   --radius-field: 0.5rem;
-  --radius-box: 1rem;
+  --radius-box: 0.5rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
-  --border: 1px;
+  --border: 2px;
   --depth: 0;
   --noise: 0;
 }
 
 @font-face {
-  font-family: 'Gen3';
-  src: url('assets/fonts/pokemon-emerald.ttf') format('truetype');
+  font-family: 'Jersey 15';
+  src: url('assets/fonts/jersey-15-latin-400-normal.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
+  unicode-range: U+20-7E, U+A0-A3, U+A5, U+A7-AB, U+AE-B0, U+B4, U+B6-B8, U+BA-BB, U+BF-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212;
+}
+
+@font-face {
+  font-family: 'Jersey 15';
+  src: url('assets/fonts/jersey-15-latin-ext-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+20, U+A0, U+100-107, U+10A-113, U+116-11B, U+11E-123, U+126-127, U+12A-12B, U+12E-130, U+132-133, U+136-137, U+139-13E, U+141-148, U+14A-14D, U+150-151, U+154-15B, U+15E-161, U+164-165, U+16A-17E, U+218-21B, U+237, U+2C7, U+2DD, U+300-304, U+306-308, U+30A-30C, U+326-328, U+1E80-1E85, U+1E9E, U+1EF2-1EF3;
+}
+
+@font-face {
+  font-family: 'Lilita One';
+  src: url('assets/fonts/lilita-one-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+20-7E, U+A1-AE, U+B0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212;
+}
+
+@font-face {
+  font-family: 'Lilita One';
+  src: url('assets/fonts/lilita-one-latin-ext-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+141-142, U+160-161, U+178, U+17D-17E, U+192, U+2C7, U+2020;
 }
 
 @theme {
-  --font-Gen3: "Gen3", sans-serif;
-}
-
-@utility btn {
-  font-weight: 100;
-  font-family: 'Gen3', serif;
-  @apply text-3xl;
-}
-
-.btn:not(
-  .btn-primary,
-  .btn-secondary,
-  .btn-accent,
-  .btn-neutral,
-  .btn-info,
-  .btn-success,
-  .btn-warning,
-  .btn-error,
-  .btn-ghost,
-  .btn-link,
-  .btn-outline,
-  .btn-dash
-) {
-  color-scheme: light;
-  --btn-color: #e8e8e8;
-  --btn-bg: #e8e8e8;
-  --btn-fg: #333c4d;
-  --btn-border: #cfcfcf;
-  --btn-shadow: none;
-  --color-base-200: #e8e8e8;
-  --color-base-content: #333c4d;
-  background-color: #e8e8e8 !important;
-  color: #333c4d !important;
-  border-color: #cfcfcf !important;
-  box-shadow: none !important;
-  text-shadow: none;
-}
-
-.btn:not(
-  .btn-primary,
-  .btn-secondary,
-  .btn-accent,
-  .btn-neutral,
-  .btn-info,
-  .btn-success,
-  .btn-warning,
-  .btn-error,
-  .btn-ghost,
-  .btn-link,
-  .btn-outline,
-  .btn-dash
-):hover {
-  --btn-bg: #dcdcdc;
-  background-color: #dcdcdc !important;
-  border-color: #c4c4c4 !important;
-}
-
-@utility step-warning {
-  + .step-warning:before,
-  &:after,
-  > .step-icon {
-    --step-bg: var(--color-warning) !important;
-    --step-fg: var(--color-warning-content) !important;
-  }
-}
-
-
-.box {
-  /* make sure it's a real box */
-  display: block;
-  box-sizing: border-box;
-
-  /* crisp pixels */
-  /*image-rendering: pixelated;*/
-
-  /* Border must have a style and widths that match your corner thicknesses */
-  border-style: solid;              /* IMPORTANT: not 'none' */
-  border-width: 20px 40px;          /* top/bottom 20, left/right 40 */
-
-  /* Border image pieces */
-  border-image-source: url("assets/border/textbox.png");
-  border-image-slice: 20 40 20 40 fill; /* top right bottom left (+ fill center) */
-  border-image-repeat: repeat;           /* tile edges, don’t stretch */
-
-  /* content spacing */
-  padding: 10px;
-  color: oklch(35.519% 0.032 262.988);
-}
-
-[data-theme="emerald-dark"] .box {
-  border-image-source: url("assets/border/textbox-dark.png");
-  background: transparent;
-  color: oklch(92% 0.01 264);
+  --font-sans: 'Jersey 15', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Lilita One', ui-rounded, system-ui, sans-serif;
 }
 
 :root {
-  --sidebar-bg: #8890f8;
+  /* The dark line around everything, the coral trim of the panels, the stripes behind them, and the sky of the 3D maps */
+  --line: #23243a;
+  --trim: #ea5d3f;
+  --stripe: #efe0bd;
+  --shade: rgb(35 36 58 / 0.22);
+  --plate: #3b3a68;
+  --plate-edge: #23224a;
+  --sidebar: #34335f;
+  --sidebar-stripe: #3b3a6a;
+  --sky: #6fbdf2;
+  --sky-low: #dcf2ff;
 }
 
-[data-theme="emerald-dark"] {
-  --sidebar-bg: #252836;
+[data-theme="wars-dark"] {
+  --line: #0c0c1a;
+  --trim: #c8492e;
+  --stripe: #1f2039;
+  --shade: rgb(0 0 0 / 0.4);
+  --plate: #4b4a80;
+  --plate-edge: #1b1a38;
+  --sidebar: #22223f;
+  --sidebar-stripe: #272748;
+  --sky: #262a5e;
+  --sky-low: #7d7fc0;
 }
 
-.bg-sidebar {
-  background-color: var(--sidebar-bg);
+body {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  background: repeating-linear-gradient(115deg, var(--color-base-200) 0 28px, var(--stripe) 28px 56px);
 }
 
-.box-menu {
-  /* make sure it's a real box */
-  display: block;
+/* ==================== Buttons ==================== */
+
+@utility btn {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  @apply text-lg;
+}
+
+.btn {
+  --face: #fffdf6;
+  --rim: #d8ccab;
+  --ink: #23243a;
+  color: var(--ink);
+  background: var(--face);
+  border: 2px solid var(--line);
+  box-shadow: inset 0 -4px 0 var(--rim), 0 2px 0 var(--line);
+  text-shadow: none;
+}
+
+.btn:hover {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--face), var(--ink) 7%);
+  border-color: var(--line);
+}
+
+.btn:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: inset 0 -2px 0 var(--rim);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--color-secondary);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  color: var(--ink);
+  background: var(--face);
+  border-color: var(--line);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary { --face: #d63c1d; --rim: #9c2710; --ink: #ffffff; }
+.btn-secondary { --face: #3556d6; --rim: #22389a; --ink: #ffffff; }
+.btn-neutral { --face: #3b3a68; --rim: #23224a; --ink: #ffffff; }
+.btn-error { --face: #ffe4dc; --rim: #f2b7a6; --ink: #9c1d10; }
+
+/* A small button beside a text */
+.btn-plain {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  --ink: var(--color-base-content);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  --ink: #ffffff;
+}
+
+/* ==================== Panels ==================== */
+
+.box {
+  position: relative;
   box-sizing: border-box;
-
-  /* crisp pixels */
-  /*image-rendering: pixelated;*/
-
-  /* Border must have a style and widths that match your corner thicknesses */
-  border-style: solid;              /* IMPORTANT: not 'none' */
-  border-width: 6px 6px;          /* top/bottom 20, left/right 40 */
-
-  /* Border image pieces */
-  border-image-source: url("assets/border/menubox.png");
-  border-image-slice: 6 6 6 6 fill; /* top right bottom left (+ fill center) */
-  border-image-repeat: repeat;           /* tile edges, don’t stretch */
-
-  /* content spacing */
-  padding: 10px;
-  color: oklch(35.519% 0.032 262.988);
-  background-color: transparent;
+  padding: 1.1rem 1.15rem;
+  color: var(--color-base-content);
+  background: var(--color-base-100);
+  border: 2px solid var(--line);
+  border-radius: 0.5rem;
+  box-shadow: inset 0 4px 0 var(--trim), inset 0 -4px 0 var(--trim), inset 2px 0 0 var(--trim), inset -2px 0 0 var(--trim),
+    4px 5px 0 var(--shade);
 }
 
-.menu li > .box-menu:hover,
-.menu li > .box-menu:focus,
-.menu li > .box-menu:active {
-  background-color: transparent;
+@media (width >= 40rem) {
+  .box {
+    padding: 1.4rem 1.6rem;
+  }
 }
 
-.menu-item-unselected::before {
-  content: "";
+.box-title {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
+/* A line of help in the games' purple text bar */
+.say {
+  padding: 0.55rem 0.9rem;
+  color: #ffffff;
+  background: var(--plate);
+  border: 2px solid var(--line);
+  border-radius: 0.6rem;
+}
+
+/* The font has one weight only */
+.say b {
+  font-weight: 400;
+  color: var(--color-accent);
+}
+
+.alert {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.input {
+  font-size: 1.375rem;
+  font-family: var(--font-sans);
+  color: var(--color-base-content);
+  background: var(--color-base-100);
+  border: 2px solid var(--line);
+  box-shadow: none;
+}
+
+.input::placeholder {
+  color: var(--color-base-content);
+  opacity: 0.5;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  font-size: 1.15rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: #ffffff;
+  background: var(--tag, var(--plate));
+  border: 2px solid var(--line);
+  border-radius: 0.35rem;
+}
+
+/* ==================== The map editor ==================== */
+
+/* As large as the window lets it be at 100%, always 30 tiles by 20 */
+.map-surface {
+  --zoom: 1;
   position: relative;
-  left: 0;
-  width: 12px;
-  height: 16px;
-  padding-left: 1rem;
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  image-rendering: pixelated;
-  display: inline-grid;
+  width: calc(100% * var(--zoom));
+  aspect-ratio: 3 / 2;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
 }
 
-.menu-item::before {
-  content: "";
+@media (width >= 64rem) {
+  .map-surface {
+    width: calc(min(100vw - 32rem, 1.5 * (100dvh - 18rem)) * var(--zoom));
+  }
+}
+
+.map-surface-3d {
+  --scene-height: 38dvh;
+}
+
+@media (width >= 64rem) {
+  .map-surface-3d {
+    --scene-height: none;
+    width: calc(min(100vw - 32rem, 1.5 * (100dvh - 18rem)));
+  }
+}
+
+.map-surface:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
+.map-surface-moving {
+  cursor: grab;
+  touch-action: auto;
+}
+
+.map-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(to right, rgb(20 22 50 / 0.2) 1px, transparent 1px), linear-gradient(to bottom, rgb(20 22 50 / 0.2) 1px, transparent 1px);
+  background-size: calc(100% / 30) calc(100% / 20);
+}
+
+.map-cursor {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 2px solid #ffffff;
+  outline: 2px solid #23243a;
+}
+
+.map-cursor-other {
+  border-style: dashed;
+}
+
+.brushes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.1rem, 1fr));
+  gap: 0.3rem;
+}
+
+.brush {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.35rem 0.1rem 0.2rem;
+  font-size: 1.1rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-base-content);
+  background: var(--color-base-200);
+  border: 2px solid var(--color-base-300);
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+
+.brush:hover {
+  border-color: var(--line);
+}
+
+.brush-chosen {
+  background: var(--color-base-300);
+  border-color: var(--trim);
+  box-shadow: 0 0 0 2px var(--trim);
+}
+
+.army {
+  width: 2.2rem;
+  height: 2.2rem;
+  background: var(--army);
+  border: 2px solid var(--line);
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+
+.army-chosen {
+  box-shadow: 0 0 0 2px var(--color-base-100), 0 0 0 5px var(--trim);
+}
+
+.brush:focus-visible,
+.army:focus-visible {
+  outline: 3px solid var(--color-secondary);
+  outline-offset: 2px;
+}
+
+.select {
+  font-size: 1.25rem;
+  color: var(--color-base-content);
+  background-color: var(--color-base-100);
+  border: 2px solid var(--line);
+}
+
+/* ==================== Slanted plates and bars ==================== */
+
+.outlined {
+  color: #ffffff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px var(--outline, #2b4a86);
+}
+
+/* A page's title over its strip of country */
+.country {
   position: relative;
+  height: clamp(6rem, 15vw, 8rem);
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+  border-bottom: 3px solid var(--line);
+}
+
+[data-theme="wars-dark"] .country::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(14 15 48 / 0.45);
+}
+
+.title-plate {
+  position: absolute;
   left: 0;
-  width: 12px;
-  height: 16px;
-  padding-left: 1rem;
-  background-image: url("assets/selection.png");
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  image-rendering: pixelated;
-  display: inline-grid;
+  bottom: 0;
+  padding: 0.35rem 2.8rem 0.45rem 1.25rem;
+  background: linear-gradient(180deg, var(--plate), var(--plate-edge));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 1.6rem) 100%, 0 100%);
+}
+
+.title-plate h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 6vw, 2.6rem);
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.sidebar {
+  background: repeating-linear-gradient(115deg, var(--sidebar) 0 22px, var(--sidebar-stripe) 22px 44px);
+  border-right: 3px solid var(--line);
+}
+
+/* The menu's bars: slanted, and the chosen one is longer and in full color */
+.bar {
+  --bar: #6b6d84;
+  position: relative;
+  display: block;
+  width: 86%;
+  margin-left: -0.75rem;
+  padding: 0.5rem 0.75rem 0.55rem 2rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  isolation: isolate;
+  transition: width 0.15s ease-out;
+}
+
+.bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--bar), white 22%) 0 12%, var(--bar) 12% 62%, color-mix(in oklab, var(--bar), black 26%) 62%);
+  border: 2px solid var(--line);
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 0.3);
+  transform: skewX(-14deg);
+}
+
+.bar:hover,
+.bar.bar-chosen {
+  width: 96%;
+}
+
+.bar.bar-chosen::before {
+  outline: 2px solid #ffffff;
+  outline-offset: 0;
+}
+
+.bar:focus-visible {
+  outline: none;
+}
+
+.bar:focus-visible::before {
+  outline: 3px solid var(--color-accent);
+}
+
+.bar-small {
+  padding-block: 0.3rem 0.35rem;
+  font-size: 1.05rem;
+}
+
+/* The choices that come out beside the menu. On a phone they lie over its edge, since there is little room next to it. */
+.art-menu {
+  --width: min(100vw - 1rem, 13.5rem);
+  inset: auto;
+  left: min(var(--beside), 100vw - var(--width) - 0.5rem);
+  width: var(--width);
+  max-height: calc(100dvh - 1rem);
+  margin: 0;
+  padding: 0.75rem;
+  color: #ffffff;
+  background: var(--sidebar);
+  border: 3px solid var(--line);
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.3);
+  transition: clip-path 0.15s ease-out;
+}
+
+.art-menu:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  clip-path: inset(0 -1rem -1rem 0);
+
+  @starting-style {
+    clip-path: inset(0 100% -1rem 0);
+  }
+}
+
+.art-menu p {
+  text-wrap: balance;
+}
+
+.art-menu .bar {
+  width: auto;
+  margin: 0 0.35rem;
+  padding-inline: 1rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.art-menu .bar:hover:not(:disabled) {
+  --bar: #84869f;
+}
+
+.art-menu .bar.bar-chosen {
+  --bar: #3f8f35;
+}
+
+.art-menu .bar:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (width >= 40rem) {
+  .art-menu {
+    left: var(--beside);
+    width: max-content;
+  }
+
+  /* As wide as the choices are, and no wider */
+  .art-menu p {
+    width: 0;
+    min-width: 100%;
+  }
+}
+
+/* ==================== Steps ==================== */
+
+.steps .step {
+  min-width: 0;
+  font-size: clamp(1rem, 4.2vw, 1.3rem);
+  line-height: 1.1;
+  --step-bg: var(--color-base-300);
+  --step-fg: var(--color-base-content);
+}
+
+.steps .step::after {
+  font-family: var(--font-display);
+  border: 2px solid var(--line);
+}
+
+/* ==================== Progress ==================== */
+
+.gauge {
+  height: 1.5rem;
+  overflow: hidden;
+  background: var(--color-base-300);
+  border: 2px solid var(--line);
+  border-radius: 0.35rem;
+}
+
+.gauge > div {
+  height: 100%;
+  background: repeating-linear-gradient(115deg, #d63c1d 0 14px, #ee6a45 14px 28px);
+  transition: width 0.2s linear;
 }
 
 @keyframes dots {
@@ -263,50 +611,39 @@
 
 .waiting .dots {
   display: inline-block;
-  width: 2ch;       /* enough for three dots */
-  text-align: left; /* keep dots aligned */
+  width: 2ch;
+  text-align: left;
+}
+
+/* The arrow at what comes next */
+.next-arrow {
+  position: absolute;
+  right: 0.8rem;
+  bottom: 0.7rem;
+  width: 1.1rem;
+  height: 0.8rem;
+  background: var(--trim);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  animation: bob 0.6s steps(1) infinite;
+  pointer-events: none;
 }
 
 @keyframes bob {
-  0%   { transform: translateY(0); }
-  20%  { transform: translateY(-1px); }
-  40%  { transform: translateY(-2px); }
-  60%  { transform: translateY(-1px); }
-  80%  { transform: translateY(0); }
-  100% { transform: translateY(0); } /* optional, ensures loop resets */
+  0%, 100% { translate: 0 0; }
+  50%      { translate: 0 -3px; }
 }
 
-.animate-bob {
-  animation: bob 0.5s steps(1) infinite alternate;
+@media (prefers-reduced-motion: reduce) {
+  .next-arrow,
+  .waiting .dots::after {
+    animation: none;
+  }
+
+  .art-menu {
+    transition: none;
+  }
 }
 
-.theme-toggle-icon {
-  display: inline-grid;
-  place-items: center;
-  color: currentColor;
-}
-
-.theme-toggle-icon > svg {
-  grid-area: 1 / 1;
-  transition: opacity 0.35s ease, transform 0.35s ease;
-}
-
-.theme-toggle-icon__moon {
-  opacity: 1;
-  transform: rotate(0deg) scale(1);
-}
-
-.theme-toggle-icon__sun {
-  opacity: 0;
-  transform: rotate(-90deg) scale(0.5);
-}
-
-.theme-toggle-icon--dark .theme-toggle-icon__moon {
-  opacity: 0;
-  transform: rotate(90deg) scale(0.5);
-}
-
-.theme-toggle-icon--dark .theme-toggle-icon__sun {
-  opacity: 1;
-  transform: rotate(0deg) scale(1);
+.pixelated {
+  image-rendering: pixelated;
 }

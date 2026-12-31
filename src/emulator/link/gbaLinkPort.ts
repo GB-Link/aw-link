@@ -17,10 +17,20 @@ export const TRANSFER_CYCLES = [0, 3194, 6075, 8973, 11863];
 export interface GbaLinkPort {
   /** seat: the game's slot as a child (1-3). Stops a transfer under way. */
   configure(role: LinkRole, seat: number, players: number): void;
-  /** The other players' words for the next transfer, by slot (4 entries; the game's own slot is ignored). */
-  stage(slots: readonly number[]): void;
-  /** LinkRole.Child: the next transfer starts this many GBA cycles from now. */
+  /**
+   * The other players' words for the next transfer, by slot (4 entries). In its own slot the game finds the word it sent, as
+   * on a cable, or `own` instead.
+   */
+  stage(slots: readonly number[], own?: number | null): void;
+  /** LinkRole.Child: the next transfer starts this many GBA cycles after the last one, or now if that is over. */
   clock(cycles: number): void;
+  /**
+   * LinkRole.Child: the next transfer can't start yet. When the game gets there, this many cycles after the last one, it
+   * stands still until clock() is called, and no time passes for it. onStopped is called again and again while it does.
+   */
+  wait(cycles: number, onStopped: () => void): void;
+  /** The game runs faster than real time, to catch up. */
+  hurry(on: boolean): void;
   /** Called after every finished transfer with the game's word (0xFFFF when it did not answer). */
   setTransferHandler(handler: ((rx: number) => void) | null): void;
 }

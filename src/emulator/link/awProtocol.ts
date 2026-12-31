@@ -18,7 +18,11 @@
  * The rules are the games' own: what starts a packet, a game that gives a packet up, a game at
  * the barrier that is still owed packets, and what counts as a step of the key exchange. There
  * are up to four players: one queue per other player, replayed in that player's slot.
+ *
+ * Where all players' links can do it, the keys go by the leader's steps instead (see awSteps.ts).
  */
+import {ListState, MapList} from './awMapList';
+import {GOES_BY_STEPS, isKeys, isSteps, KeyReporter, RemoteKeys, StepPlayer, StepRecorder} from './awSteps';
 
 export const CMD_NONE = 0x7FFF;
 export const CMD_NOP = 0x5FFF;
@@ -37,10 +41,21 @@ export enum GameVariant {
   Aw2 = 2,
 }
 
-/** The word a game repeats at the sync barrier. */
+/** The word a game repeats at the sync barrier: for Advance Wars 2 the American one, each of its releases has its own. */
 export function syncWord(variant: GameVariant): number {
   return variant === GameVariant.Aw2 ? 0x9ABC : 0x5678;
 }
+
+/**
+ * Advance Wars 2's name packet, which a game sends before it gets to any barrier: its size, and by its type, which is the
+ * low byte of its first data word, the release's sync word. The rest of what the proxy goes by is the same in all of them.
+ */
+const AW2_NAME_WORDS = 0x0D;
+const AW2_SYNC_WORDS = new Map([
+  [0xAD, 0x9ABC], // USA
+  [0xBD, 0x6821], // Europe
+  [0x6D, 0x5678], // Japan, in Game Boy Wars Advance 1+2
+]);
 
 /** Checksum words between a packet's size and its data. */
 export function checksumWords(variant: GameVariant): number {
@@ -48,7 +63,11 @@ export function checksumWords(variant: GameVariant): number {
 }
 
 /** A packet is this word, its size, the checksum words and as many data words as the size says. */
-const PACKET_START = 0x4FFF;
+export const PACKET_START = 0x4FFF;
+/** The size of a packet with a part of a map: 0x80 bytes of it. No other packet has this size. */
+export const MAP_PART_WORDS = 0x43;
+/** A game that sent a part of a map sends the next one, or the same again, within this many transfers. */
+const MAP_PAUSE = 24;
 /** The games take a size above this for no packet at all. */
 const MAX_PACKET_SIZE = 0x80;
 /** A frame's word count travels in 8 bits. */
@@ -68,6 +87,16 @@ const LONG_PRESS_PART = 120;
 const KEYS_CONTINUE = 0xFFFE;
 const LONG_PRESS_LEAD = 30;
 const LONG_PRESS_PATIENCE = 600;
+
+/**
+ * The first steps on every screen have no keys: the games of different releases don't open it in
+ * the same step, and at a table for four a GB-Link can't always tell which screen its game is on
+ * while someone presses a key.
+ */
+const EMPTY_AT_SCREEN = 8;
+
+/** The number of the screen with the list of maps (see awMapList.ts). In Advance Wars 2 the list is as fast in every release. */
+const MAP_LIST_SCREEN: Partial<Record<GameVariant, number>> = { [GameVariant.Aw1]: 2 };
 
 export interface AwFrame {
   cmd: number;
@@ -128,6 +157,15 @@ export class Maw1StreamParser {
   }
 }
 
+/** The way for steps and keys between the players' links. */
+export interface StepLink {
+  /** The game's seat. */
+  seat: number;
+  /** The bytes a packet has for them. */
+  room: number;
+  send: (packet: number[]) => void;
+}
+
 type ParseState = 'commands' | 'packetHeader' | 'packetBody';
 
 /** Words of another player that the game hasn't been given yet: a packet as its GBA sent it, or the keys of a press. */
@@ -153,6 +191,10 @@ class Peer {
   heldFor = 0;
   /** Transfers a long press has waited for its replay to start. */
   lead = 0;
+  /** The player's link can go by the leader's steps. */
+  goesBySteps = false;
+  /** To the leader: the keys of a player who goes by its steps. */
+  readonly remoteKeys = new RemoteKeys();
 
   get queuedWords(): number {
     return this.queue.reduce((sum, entry) => sum + entry.words.length, 0);
@@ -167,7 +209,7 @@ export class AwProxy {
   /** The other players, in seat order. */
   readonly peers: Peer[];
 
-  private readonly sync: number;
+  private sync: number;
   private readonly checksums: number;
   private parse: ParseState = 'commands';
   /** The game repeats the sync word while packets of the others still wait to be replayed to it. */
@@ -178,6 +220,8 @@ export class AwProxy {
   private bodyWords = 0;
   /** Sync words in a row inside a packet. */
   private syncRun = 0;
+  /** The game sends a map: so many more transfers without a word of it end that. */
+  private mapPause = 0;
   /** The game's last key word: its step is what the other players are shown at when they press nothing. */
   private lastCommand = 0;
   /** The game's keys of the last transfer and of the one before, as it counts them. */
@@ -187,22 +231,86 @@ export class AwProxy {
   private lastSentState = -1;
   private lastSentMs = 0;
 
+  /** The leader's game: its steps, for the others. */
+  private readonly recorder: StepRecorder | null;
+  /** Any other game: the leader's steps, and its player's keys for the leader. */
+  private readonly player: StepPlayer | null;
+  private readonly reporter: KeyReporter | null;
+  /** This exchange of keys goes by the leader's steps, and this is not the leader's game. */
+  private follows = false;
+  /** The first transfer of the exchange has yet to come. */
+  private opening = false;
+  /** So many steps still have no keys, as the leader's game has opened a screen. */
+  private emptySteps = 0;
+  /** The keys in the staged step count for nobody. */
+  private stepIsEmpty = false;
+  /** The leader's: the list of maps, whether it is on the screen, and whether the games take keys in the next step. */
+  private readonly mapList = new MapList();
+  private onMapList = false;
+  private listState = ListState.Ready;
+  /** The game's own slot in the next transfer, where it is given its keys as they are in the leader's step. */
+  ownWord: number | null = null;
+  /** The next step isn't here yet: no transfer until it is. */
+  awaitsStep = false;
+
   /**
    * gbaIsParent: the game clocks the transfers itself (seat 0). gpSP runs a parent and a child
    * game through two functions; of their differences two are kept: a child's word that leaves
    * the sync barrier for packets is handled again as one, and only a parent has to be between
    * packets to be told that another player waits at the sync barrier.
    */
-  constructor(variant: GameVariant, private readonly gbaIsParent: boolean, peerCount: number,
-              private readonly emit: (frame: AwFrame) => void) {
+  constructor(private readonly variant: GameVariant, private readonly gbaIsParent: boolean, peerCount: number,
+              private readonly emit: (frame: AwFrame) => void, private readonly steps?: StepLink) {
     this.sync = syncWord(variant);
     this.checksums = checksumWords(variant);
     this.peers = Array.from({ length: peerCount }, () => new Peer());
     this.staged = new Array(peerCount).fill(CMD_NONE);
+    this.recorder = steps && gbaIsParent ? new StepRecorder(steps.room, steps.send) : null;
+    this.player = steps && !gbaIsParent ? new StepPlayer(peerCount + 1) : null;
+    this.reporter = steps && !gbaIsParent ? new KeyReporter(steps.send) : null;
+  }
+
+  /** The game sends a map, or is being given a part of one. */
+  get movesMap(): boolean {
+    return this.state === AwState.PacketXg
+      && (this.mapPause > 0 || this.peers.some(({ queue }) => queue.length > 0 && !queue[0].keys && queue[0].words[1] === MAP_PART_WORDS));
   }
 
   /** A finished transfer with the game's word: follows the game and stages the next transfer. */
   onRound(word: number, nowMs: number): void {
+    const before = this.state, given = this.staged.slice();
+    this.follow(word, nowMs);
+    const exchanged = before === AwState.Intersync, exchanges = this.state === AwState.Intersync;
+    if (exchanged && !this.opening) this.recorder?.add([word, ...given], !exchanges);
+    if (exchanged) this.opening = false;
+    if (exchanges && this.recorder) this.followMapList([word, ...given]);
+    if (exchanges && this.follows) this.player!.sent(word);
+    this.stageNext();
+  }
+
+  /** Steps from the leader, or for the leader the keys of another player. */
+  receiveSteps(peerIndex: number, packet: ArrayLike<number>, nowMs: number): void {
+    const peer = this.peers[peerIndex];
+    if (!peer) return;
+    peer.lastHeardMs = nowMs || 1;
+    if (isKeys(packet) && this.recorder) peer.remoteKeys.receive(packet);
+    if (!isSteps(packet) || !this.player || peerIndex !== 0) return;
+    this.player.receive(packet);
+    if (this.awaitsStep) this.stageNext();
+  }
+
+  /** Steps of the leader that the game hasn't gone through yet. */
+  get backlog(): number {
+    return this.follows ? this.player!.backlog : 0;
+  }
+
+  /** The leader hasn't been heard for so long that the game goes on without its steps. */
+  goOnAlone(): void {
+    this.follows = false;
+    this.stageNext();
+  }
+
+  private follow(word: number, nowMs: number): void {
     if (this.state === AwState.Sync) {
       if (word === CMD_NONE) {
         this.leaveKeys();
@@ -211,7 +319,7 @@ export class AwProxy {
         // Any other word: the game saw everyone at the barrier and goes on to exchange keys
         const passed = word !== this.sync && word !== CMD_NOP;
         if (passed) this.enterIntersync();
-        this.emitFrame(0, passed ? AwState.Intersync : AwState.Sync, [], nowMs);
+        this.emitFrame(this.barrierCommand, passed ? AwState.Intersync : AwState.Sync, [], nowMs);
         if (passed) this.handleIntersync(word, nowMs);
       }
     } else if (this.state === AwState.Intersync) {
@@ -219,7 +327,6 @@ export class AwProxy {
     } else {
       this.handlePacketXg(word, nowMs);
     }
-    this.stageNext();
   }
 
   /** A frame from another player. */
@@ -228,10 +335,13 @@ export class AwProxy {
     if (!peer) return;
     peer.state = frame.state;
     peer.lastHeardMs = nowMs || 1;
+    if (frame.cmd === GOES_BY_STEPS && frame.state >= AwState.Sync && !frame.words.length) peer.goesBySteps = true;
     const count = frame.words.length;
     // A frame without words only announces the player's state
     if (count === 0 || peer.queuedWords + count >= REPLAY_QUEUE_WORDS) return;
     if (frame.state === AwState.Intersync) {
+      // The same keys are in the steps, or on their way there
+      if (this.follows || (this.recorder && peer.goesBySteps)) return;
       // Keys are for a game that exchanges keys, or waits at the barrier for the screens to come
       if (this.state === AwState.PacketXg && !this.atBarrier) return;
       peer.queue.push({ keys: true, words: frame.words, continues: frame.cmd === KEYS_CONTINUE });
@@ -245,10 +355,11 @@ export class AwProxy {
     if (word === CMD_NOP) {
       // The game had no word ready: a transfer without it counts for nobody, and the game goes
       // on with every player's keys of the transfer before the last. For the others that is so
-      // for this game's keys
-      if (this.lastCommand) this.keyWord((this.lastCommand & 0xFC00) | (this.heldBefore & 0x3FF), nowMs);
+      // for this game's keys. By the leader's steps the game goes on with those
+      if (this.lastCommand && !this.follows) this.keyWord((this.lastCommand & 0xFC00) | (this.heldBefore & 0x3FF), nowMs);
     } else if (word >= 0x8000 && word <= 0x9F00 && word !== this.sync) {
       this.keyWord(word, nowMs);
+      if ((word ^ this.lastCommand) & 0x1C00) this.opensScreen();
       this.lastCommand = word;
     } else {
       // The game is back to packets, and this is the first word of them: a packet's start, or the
@@ -262,6 +373,7 @@ export class AwProxy {
   private keyWord(word: number, nowMs: number): void {
     this.heldBefore = this.held;
     this.held = word;
+    if (this.follows) this.reporter!.add(word & 0x3FF);
     if (word & 0x3FF) {
       this.accum.push(word);
       // The last part of a press keeps two words
@@ -279,6 +391,8 @@ export class AwProxy {
   /** The game is done with the screens its keys were for: what is left of the others' keys came too late. */
   private leaveKeys(): void {
     this.state = AwState.PacketXg;
+    this.follows = false;
+    this.player?.clear();
     for (const peer of this.peers) {
       peer.queue = peer.queue.filter(entry => !entry.keys);
       peer.position = 0;
@@ -290,14 +404,44 @@ export class AwProxy {
 
   private enterIntersync(): void {
     this.state = AwState.Intersync;
+    this.opensScreen();
     this.atBarrier = false;
+    this.opening = true;
     this.accum = [];
     this.held = this.heldBefore = 0;
+    this.onMapList = false;
+    this.listState = ListState.Ready;
+    this.follows = !!this.player && this.peers[0].goesBySteps;
+    this.reporter?.reset();
     // Packets still queued were sent before their player reached the barrier: repeats the game no longer reads
     for (const peer of this.peers) {
       peer.queue = peer.queue.filter(entry => entry.keys);
       peer.position = 0;
+      peer.remoteKeys.reset();
     }
+  }
+
+  private opensScreen(): void {
+    this.emptySteps = EMPTY_AT_SCREEN;
+  }
+
+  /** The leader's game is through a step with these words. */
+  private followMapList(words: readonly number[]): void {
+    const isOpen = (this.lastCommand >> 10 & 7) === MAP_LIST_SCREEN[this.variant];
+    if (isOpen && !this.onMapList) this.mapList.open();
+    this.onMapList = isOpen;
+    const count = !this.stepIsEmpty && words[0] !== CMD_NOP;
+    this.listState = isOpen ? this.mapList.step(words.map(word => count ? word & 0x3FF : 0)) : ListState.Ready;
+  }
+
+  /** Someone goes by this game's steps. */
+  private get leads(): boolean {
+    return !!this.recorder && this.peers.some(({ goesBySteps }) => goesBySteps);
+  }
+
+  /** What a frame from the barrier says of this link. */
+  private get barrierCommand(): number {
+    return this.steps ? GOES_BY_STEPS : 0;
   }
 
   /** True when the game left a packet unfinished to wait at the sync barrier: it repeats the sync word (a child with CMD_NOP in between). */
@@ -309,16 +453,34 @@ export class AwProxy {
     return true;
   }
 
+  /** The game dropped the packet it was sending and went on: what it sent since is followed for what it is. */
+  private followDroppedPacket(nowMs: number): void {
+    const words = this.accum;
+    this.accum = [];
+    this.parse = 'commands';
+    for (const word of words) this.follow(word, nowMs);
+  }
+
+  /** Whether the words of a packet are the ones its first checksum was made of. */
+  private packetIsWhole(): boolean {
+    const [size, checksum] = this.accum;
+    return checksum === this.accum.slice(1 + this.checksums).reduce((sum, word, i) => sum + (i + 1) * word, PACKET_START + size) % 0x10000;
+  }
+
   private handlePacketXg(word: number, nowMs: number): void {
     if (this.parse !== 'commands' && this.packetGivenUp(word)) {
-      this.accum = [];
-      this.parse = 'commands';
+      this.followDroppedPacket(nowMs);
+      this.follow(word, nowMs);
+      return;
     }
     switch (this.parse) {
       case 'commands':
+        if (word === CMD_NONE && this.mapPause) this.mapPause--;
+        else if (word !== PACKET_START) this.mapPause = 0;
         if (word === PACKET_START) {
           this.atBarrier = false;
           this.syncRun = 0;
+          this.accum = [];
           this.parse = 'packetHeader';
         } else if (word === this.sync) {
           if (this.peers.every(peer => peer.queue.every(entry => entry.keys))) {
@@ -329,14 +491,14 @@ export class AwProxy {
             // The others are told at once, as on a cable: a leader repeats its last packets until it
             // sees everyone at the barrier, so waiting for its packets to run out could wait forever
             this.atBarrier = true;
-            this.emitFrame(0, AwState.Sync, [], nowMs);
+            this.emitFrame(this.barrierCommand, AwState.Sync, [], nowMs);
           }
         } else if (word === CMD_NOP && this.atBarrier) {
           // A child's game sends this between two sync words
         } else if (this.atBarrier && word >= 0x8000 && word <= 0x9F00) {
           // The game saw everyone at the barrier in the words it was still being given, and exchanges keys already
           this.enterIntersync();
-          this.emitFrame(0, AwState.Intersync, [], nowMs);
+          this.emitFrame(this.barrierCommand, AwState.Intersync, [], nowMs);
           this.handleIntersync(word, nowMs);
         } else {
           this.atBarrier = false;
@@ -353,6 +515,7 @@ export class AwProxy {
           break;
         }
         this.accum = [word];
+        this.mapPause = word === MAP_PART_WORDS ? MAP_PAUSE : 0;
         this.bodyWords = Math.max(size, 0) + this.checksums;
         this.parse = 'packetBody';
         break;
@@ -361,14 +524,32 @@ export class AwProxy {
         // By count, as the games take it: nothing inside a packet ends it early
         this.accum.push(word);
         if (this.accum.length === this.bodyWords + 1) {
+          if (!this.packetIsWhole()) {
+            this.followDroppedPacket(nowMs);
+            break;
+          }
           this.parse = 'commands';
+          this.learnVersion();
           this.emitFrame(PACKET_START, AwState.PacketXg, this.accum, nowMs);
         }
         break;
     }
   }
 
+  /** The packet the game just sent is its name: it says which version the game is, and so its sync word. */
+  private learnVersion(): void {
+    if (this.variant !== GameVariant.Aw2 || this.accum[0] !== AW2_NAME_WORDS) return;
+    this.sync = AW2_SYNC_WORDS.get(this.accum[1 + this.checksums] & 0xFF) ?? this.sync;
+  }
+
   private stageNext(): void {
+    this.ownWord = null;
+    this.awaitsStep = false;
+    this.stepIsEmpty = this.state === AwState.Intersync && this.leads && (this.emptySteps > 0 || this.listState !== ListState.Ready);
+    if (this.state === AwState.Intersync && this.follows) {
+      this.stageStep();
+      return;
+    }
     for (let i = 0; i < this.peers.length; i++) {
       const peer = this.peers[i];
       switch (this.state) {
@@ -376,12 +557,39 @@ export class AwProxy {
           this.staged[i] = peer.state >= AwState.Sync ? this.sync : CMD_NONE;
           break;
         case AwState.Intersync:
+          // The first transfer counts for nobody where the others go by this game's steps, which start after it
+          if (this.opening && this.leads) {
+            this.staged[i] = this.sync;
+            break;
+          }
+          if (this.stepIsEmpty) {
+            if (!this.emptySteps && this.listState === ListState.Slides) peer.remoteKeys.next();
+            // A word of a screen far away: the game can be on the next one by then
+            this.staged[i] = (this.lastCommand & 0xFC00) ^ 0x1000;
+            break;
+          }
           // Without keys of the player, the step of the game's last word is echoed
-          this.staged[i] = this.replayKeys(peer) || (this.lastCommand & 0xFC00);
+          this.staged[i] = this.recorder && peer.goesBySteps ? (this.lastCommand & 0xFC00) | peer.remoteKeys.next()
+            : this.replayKeys(peer) || (this.lastCommand & 0xFC00);
           break;
         default:
           this.staged[i] = this.replayPacket(peer);
       }
+    }
+    if (this.emptySteps) this.emptySteps--;
+  }
+
+  /** The leader's next step, in every slot. The games are in the same place in it, so it has no keys once the leader has left. */
+  private stageStep(): void {
+    const step = this.player!.next();
+    if (step) {
+      this.staged = [step[0], ...step.filter((_, seat) => seat > 0 && seat !== this.steps!.seat)];
+      this.ownWord = step[this.steps!.seat];
+    } else if (this.player!.ended) {
+      this.staged.fill(this.lastCommand & 0xFC00);
+      this.ownWord = this.lastCommand & 0xFC00;
+    } else {
+      this.awaitsStep = true;
     }
   }
 

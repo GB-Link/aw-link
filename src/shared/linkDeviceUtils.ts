@@ -3,8 +3,8 @@ import {StatusEmitterAbstract} from './linkExchange/statusEmitter/statusEmitter.
 import {LinkDeviceService} from '../services/linkdevice.service';
 import {catchError, filter, firstValueFrom, map, of, take, timeout} from 'rxjs';
 
-/** The oldest firmware the client links with: older ones speak another link protocol. */
-export const MIN_FIRMWARE: FirmwareVersion = { major: 3, minor: 0, patch: 0 };
+/** The oldest firmware the client links with: older ones don't keep the games together on the setup screens. */
+export const MIN_FIRMWARE: FirmwareVersion = { major: 3, minor: 0, patch: 2 };
 
 export function firmwareAtLeast(version: FirmwareVersion, min: FirmwareVersion): boolean {
   if (version.major !== min.major) return version.major > min.major;
@@ -24,7 +24,7 @@ export class LinkDeviceUtils {
     });
   }
 
-  private static enableLinkMode(statusEmitter: StatusEmitterAbstract, mode: LinkMode = LinkMode.onlineLink, variant?: number): Promise<void> {
+  private static enableLinkMode(statusEmitter: StatusEmitterAbstract, mode: LinkMode, variant?: number): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       statusEmitter.receiveCommand(new SetModeCommand(mode, variant)).then(ok => {
         if (!ok) {
@@ -57,7 +57,7 @@ export class LinkDeviceUtils {
     });
   }
 
-  static async tryEnableLinkMode(statusEmitter: StatusEmitterAbstract, mode: LinkMode = LinkMode.onlineLink, variant?: number) {
+  static async tryEnableLinkMode(statusEmitter: StatusEmitterAbstract, mode: LinkMode, variant?: number) {
     const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
     const waitForReady = this.createReadyPromise(statusEmitter);
 

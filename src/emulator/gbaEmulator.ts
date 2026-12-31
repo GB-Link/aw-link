@@ -54,7 +54,9 @@ export interface GbaCoreModule {
   _emu_cpu_pc(): number;
   _emu_link_config(role: number, seat: number, players: number): void;
   _emu_link_stage(slot0: number, slot1: number, slot2: number, slot3: number): void;
+  _emu_link_stage_own(word: number): void;
   _emu_link_clock(cycles: number): void;
+  _emu_link_wait(cycles: number): void;
   _emu_link_transfers(): number;
 }
 
@@ -102,6 +104,9 @@ export class GbaEmulator {
   private audio: AudioOutput | null = null;
   private volume = 1;
   private transferHandler: ((rx: number) => void) | null = null;
+  // Hears that the game stands still, waiting for a transfer
+  private onStopped: (() => void) | null = null;
+  private hurried = false;
   // The window the screen is in, whose frames the game is drawn on
   private view: Window | null = typeof window !== 'undefined' ? window : null;
   private readonly onVisibility = () => this.schedule();
@@ -197,8 +202,16 @@ export class GbaEmulator {
     const m = this.m;
     return {
       configure: (role: LinkRole, seat: number, players: number) => m._emu_link_config(role, seat, players),
-      stage: (slots: readonly number[]) => m._emu_link_stage(slots[0] ?? 0xFFFF, slots[1] ?? 0xFFFF, slots[2] ?? 0xFFFF, slots[3] ?? 0xFFFF),
+      stage: (slots: readonly number[], own?: number | null) => {
+        m._emu_link_stage(slots[0] ?? 0xFFFF, slots[1] ?? 0xFFFF, slots[2] ?? 0xFFFF, slots[3] ?? 0xFFFF);
+        m._emu_link_stage_own(own ?? -1);
+      },
       clock: (cycles: number) => m._emu_link_clock(Math.max(0, Math.round(cycles))),
+      wait: (cycles: number, onStopped: () => void) => {
+        this.onStopped = onStopped;
+        m._emu_link_wait(Math.max(0, Math.round(cycles)));
+      },
+      hurry: (on: boolean) => { this.hurried = on; },
       setTransferHandler: (handler) => { this.transferHandler = handler; },
     };
   }
@@ -263,18 +276,32 @@ export class GbaEmulator {
       this.resetClock();
     }
     while (due > 0 && this.running) {
-      const ran = this.m._emu_run(Math.min(due, FRAME_CYCLES));
-      this.ran(ran);
+      const ran = this.run(Math.min(due, FRAME_CYCLES));
+      if (!ran) {
+        // The time the game stands still isn't made up for
+        this.resetClock();
+        return;
+      }
       due -= ran;
     }
   }
 
-  private ran(cycles: number): void {
+  /** Runs the game for so many cycles of real time. Returns how many it ran, none while it stands still. */
+  run(cycles: number): number {
+    const ran = this.m._emu_run(cycles);
+    this.ran(ran);
+    if (!ran) this.onStopped?.();
+    // In a hurry it does twice as much, and the second half isn't heard
+    else if (this.hurried) this.ran(this.m._emu_run(cycles), true);
+    return ran;
+  }
+
+  private ran(cycles: number, extra = false): void {
     if (cycles <= 0) return;
-    this.clockCycles += cycles;
+    if (!extra) this.clockCycles += cycles;
     const m = this.m;
     const samples = m._emu_audio();
-    if (samples > 0 && this.audioPaced) this.pushAudio(m._emu_audio_buffer() >> 1, samples);
+    if (samples > 0 && this.audioPaced && !extra) this.pushAudio(m._emu_audio_buffer() >> 1, samples);
     const frames = m._emu_frames();
     if (frames - this.savedAtFrame >= SAVE_CHECK_FRAMES) {
       this.savedAtFrame = frames;

@@ -45,7 +45,6 @@ export interface FirmwareVersion {
 }
 
 export enum LinkMode {
-  onlineLink = 0x01,
   advanceWars = 0x04
 }
 

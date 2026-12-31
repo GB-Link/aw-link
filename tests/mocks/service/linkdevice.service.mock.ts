@@ -36,12 +36,6 @@ export enum CommandType
   MockCloseLink = 0xC7
 }
 
-export enum Mode
-{
-  tradeEmu = 0x00,
-  onlineLink = 0x01
-}
-
 @Injectable({  providedIn: 'root',})
 export class LinkDeviceServiceMock {
 

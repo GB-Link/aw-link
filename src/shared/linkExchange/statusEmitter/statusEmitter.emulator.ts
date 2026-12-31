@@ -1,14 +1,14 @@
 import {StatusEmitterAbstract} from './statusEmitter.abstract';
 import {Subscription} from 'rxjs';
 import {Command, DataArray} from '../common';
-import {LinkModeAdapter} from '../../../emulator/link/linkAdapter';
+import {AdvanceWarsLinkAdapter} from '../../../emulator/link/advanceWarsLinkAdapter';
 
 /** The in-browser emulator's link adapter as the link device. */
 export class StatusEmitterEmulator extends StatusEmitterAbstract {
 
   private subscriptions = new Subscription();
 
-  constructor(private adapter: LinkModeAdapter) {
+  constructor(private adapter: AdvanceWarsLinkAdapter) {
     super();
     this.subscriptions.add(adapter.status$.subscribe(status => this.statusSubject.next(status)));
     this.subscriptions.add(adapter.data$.subscribe(data => this.dataSubject.next(data)));

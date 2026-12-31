@@ -1,19 +1,21 @@
 <!doctype html>
-<html lang="en" data-theme="emerald">
+<html lang="en" data-theme="wars">
 <head>
   <meta charset="utf-8">
-  <title>Celio Link</title>
+  <title>AW Link</title>
+  <meta name="description" content="Play Advance Wars and Advance Wars 2 online over the link cable, and keep and share the maps you design.">
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preload" href="art/models.webp" as="fetch" crossorigin>
   <script>
     (function () {
       try {
-        var t = localStorage.getItem('celio-theme');
-        if (t !== 'emerald' && t !== 'emerald-dark') {
+        var t = localStorage.getItem('wars-theme');
+        if (t !== 'wars' && t !== 'wars-dark') {
           t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
-            ? 'emerald-dark'
-            : 'emerald';
+            ? 'wars-dark'
+            : 'wars';
         }
         document.documentElement.setAttribute('data-theme', t);
       } catch (e) {}

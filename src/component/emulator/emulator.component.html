@@ -1,35 +1,46 @@
-<div class="emu-root" [class.emu-full]="fullscreen" [class.emu-popped]="popped()" [class.emu-framed]="service.frame()">
+@if (popped()) {
+  <div class="box">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="box-title">Your game runs in its own window.</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm text-base" (click)="emulatorWindow.open()">Show window</button>
+        <button type="button" class="btn btn-sm text-base" (click)="backToPage()">Back to page</button>
+      </div>
+    </div>
+  </div>
+}
+<div #root class="emu-root" [class.emu-full]="fullscreen()" [class.emu-popped]="popped()" [class.emu-framed]="service.frame()">
   @if (!game()) {
     <div class="box relative" [class.emu-drop]="dragging"
          (dragover)="onDragOver($event)" (dragleave)="dragging = false" (drop)="onDrop($event)">
       <div class="flex flex-col gap-3 py-2">
-        <p class="font-Gen3 text-3xl sm:text-4xl">Play in your browser</p>
-        <p class="font-Gen3 text-2xl">
-          Load {{ series === 'advanceWars' ? 'Advance Wars or Advance Wars 2' : 'Pokémon Ruby, Sapphire, Emerald, FireRed or LeafGreen' }},
+        <p class="box-title">Play in your browser</p>
+        <p>
+          Load Advance Wars or Advance Wars 2,
           dumped from your own cartridge, together with its save file if you have one. You can also drop the files here.
         </p>
         <div class="flex flex-wrap gap-2">
-          <button type="button" class="btn" (click)="files.click()" [disabled]="service.starting()">
+          <button type="button" class="btn btn-primary" (click)="files.click()" [disabled]="service.starting()">
             {{ service.starting() ? 'Starting...' : 'Choose ROM and save' }}
           </button>
           <button type="button" class="btn" (click)="closeEmulator()">Close</button>
           <input #files type="file" accept=".gba,.sav" multiple hidden (change)="onFiles($event)">
         </div>
-        @if (kept().length) {
-          <p class="font-Gen3 text-2xl mt-2">Kept in this browser</p>
+        @if (service.library().length) {
+          <p class="box-title mt-2">Kept in this browser</p>
           <ul class="flex flex-col gap-2">
-            @for (stored of kept(); track stored.id) {
+            @for (stored of service.library(); track stored.id) {
               <!-- Play and Remove go below the title when there isn't room beside it -->
               <li class="flex flex-wrap items-center gap-2">
                 <div class="grow basis-44 min-w-0">
-                  <div class="font-Gen3 text-2xl truncate contain-inline-size">{{ stored.title }}</div>
+                  <div class="truncate contain-inline-size">{{ stored.title }}</div>
                   @if (stored.unsaved) {
-                    <span class="badge badge-warning font-Gen3 text-lg whitespace-nowrap">Save not downloaded</span>
+                    <span class="tag" style="--tag: #a6500f">Save not downloaded</span>
                   }
                 </div>
                 <div class="flex gap-2 shrink-0">
-                  <button type="button" class="btn btn-sm text-2xl" (click)="play(stored.id)" [disabled]="service.starting()">Play</button>
-                  <button type="button" class="btn btn-sm text-2xl" (click)="remove(stored.id, stored.unsaved)">Remove</button>
+                  <button type="button" class="btn btn-sm text-base" (click)="play(stored.id)" [disabled]="service.starting()">Play</button>
+                  <button type="button" class="btn btn-sm text-base" (click)="remove(stored.id, stored.unsaved)">Remove</button>
                 </div>
               </li>
             }
@@ -37,23 +48,23 @@
         }
       </div>
     </div>
-  } @else if (ownWindow && !popped() && !fullscreen) {
-    <!-- Dropped or picked files don't count as a click, which browsers need to open a window -->
-    <div class="box relative">
-      <div class="flex flex-col gap-3 py-2">
-        <p class="font-Gen3 text-3xl sm:text-4xl">Your game is ready</p>
-        <p class="font-Gen3 text-2xl">It plays in a window of its own.</p>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" class="btn" (click)="emulatorWindow.open()">Open game window</button>
-          <button type="button" class="btn" (click)="changeGame()" [disabled]="linked">Change game</button>
-        </div>
-      </div>
-    </div>
   } @else {
     <div class="emu-game">
       <div class="emu-head">
-        <p class="emu-title font-Gen3 text-2xl truncate">{{ game()?.title }}</p>
+        <p class="emu-title font-display text-xl truncate">{{ game()?.title }}</p>
         <div class="emu-view">
+          @if (emulatorWindow.available && !fullscreen()) {
+            <button type="button" class="btn btn-sm text-base" (click)="popped() ? backToPage() : emulatorWindow.open()">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                @if (popped()) {
+                  <path d="M20 4l-9 9M11 6v7h7M20 15v5H4V4h5"/>
+                } @else {
+                  <path d="M11 13l9-9M13 4h7v7M20 15v5H4V4h5"/>
+                }
+              </svg>
+              {{ popped() ? 'Back to page' : 'Pop out' }}
+            </button>
+          }
           <button type="button" class="emu-icon" (click)="toggleSound()" aria-label="Sound"
                   [attr.aria-pressed]="!service.muted()" [title]="service.muted() ? 'Sound: off' : 'Sound: on'">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -73,9 +84,9 @@
             </svg>
           </button>
           <button type="button" class="emu-icon" (click)="toggleFullscreen()"
-                  [attr.aria-label]="fullscreen ? 'Exit full screen' : 'Full screen'" [title]="fullscreen ? 'Exit full screen' : 'Full screen'">
+                  [attr.aria-label]="fullscreen() ? 'Exit full screen' : 'Full screen'" [title]="fullscreen() ? 'Exit full screen' : 'Full screen'">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              @if (fullscreen) {
+              @if (fullscreen()) {
                 <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>
               } @else {
                 <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
@@ -118,25 +129,22 @@
       </div>
 
       <!-- In a panel in the game's window; on a phone the buttons have the screen's whole width -->
-      <div class="emu-controls" [class.box]="popped() && !fullscreen">
-        <div class="emu-toolbar" [class.emu-toolbar-six]="popped() && !ownWindow">
-          @if (popped() && !ownWindow) {
-            <button type="button" class="btn btn-sm text-xl" (click)="backToPage()">Back to page</button>
-          }
-          <button type="button" class="btn btn-sm text-xl" (click)="service.downloadSave()">
+      <div class="emu-controls" [class.box]="popped() && !fullscreen()">
+        <div class="emu-toolbar">
+          <button type="button" class="btn btn-sm text-base" (click)="service.downloadSave()">
             Download save
             @if (service.unsaved()) {
               <span class="emu-dot" title="The game saved since you last downloaded its save"></span>
             }
           </button>
-          <button type="button" class="btn btn-sm text-xl" (click)="saveFile.click()" [disabled]="linked || service.starting()">Load save</button>
+          <button type="button" class="btn btn-sm text-base" (click)="saveFile.click()" [disabled]="linked || service.starting()">Load save</button>
           <input #saveFile type="file" accept=".sav" hidden (change)="onFiles($event)">
-          <button type="button" class="btn btn-sm text-xl" (click)="reset()" [disabled]="linked">Reset</button>
-          <button type="button" class="btn btn-sm text-xl" (click)="changeGame()" [disabled]="linked">Change game</button>
-          <button type="button" class="btn btn-sm text-xl" (click)="closeEmulator()" [disabled]="linked">Close</button>
+          <button type="button" class="btn btn-sm text-base" (click)="reset()" [disabled]="linked">Reset</button>
+          <button type="button" class="btn btn-sm text-base" (click)="changeGame()" [disabled]="linked">Change game</button>
+          <button type="button" class="btn btn-sm text-base" (click)="closeEmulator()" [disabled]="linked">Close</button>
         </div>
 
-        <p class="emu-hint font-Gen3 text-xl">
+        <p class="emu-hint">
           Arrow keys move. X is A, Z is B, A and S are L and R, Enter is Start and Space is Select.
         </p>
       </div>
